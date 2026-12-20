@@ -1,6 +1,6 @@
 ![](dragonpilot/selfdrive/assets/dragonpilot.png)
 
-[Read this in Chinese](README.md)
+[Lexus ES setup and controls](README.md)
 
 # **🐲 dragonpilot - Bringing the Spirit of the Dragon to Your Car**
 

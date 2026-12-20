@@ -126,6 +126,35 @@ class HudRenderer(Widget):
 
     if ui_state.sm['controlsState'].lateralControlState.which() != 'angleState':
       self._torque_bar.render(rect)
+      self._draw_es_steer_command(rect)
+
+  def _draw_es_steer_command(self, rect: rl.Rectangle) -> None:
+    # The Toyota controller reports its limited command normalized by STEER_MAX.
+    # latActive also covers ALKA when cruise speed control is disengaged.
+    sm = ui_state.sm
+    if ui_state.CP is None or ui_state.CP.carFingerprint != "LEXUS_ES_TSS2":
+      return
+    services = ["carControl", "carOutput", "controlsState"]
+    if not sm.all_checks(services) or any(sm.recv_frame[s] < ui_state.started_frame for s in services):
+      return
+    if not sm["carControl"].latActive:
+      return
+    fraction = abs(sm["carOutput"].actuatorsOutput.torque)
+    if not 0.0 <= fraction <= 1.0:
+      return
+
+    # Reserve 100% for full scale. This is a command, not measured EPS torque.
+    percent = min(100, int(fraction * 100 + 1e-5))
+    label = f"STEER CMD  {percent}%"
+    size = FONT_SIZES.max_speed
+    width = 360
+    x = rect.x + rect.width - UI_CONFIG.border_size - UI_CONFIG.button_size - 24 - width
+    if x < rect.x + rect.width / 2 + 190:
+      return
+    y = rect.y + 75
+    rl.draw_rectangle_rounded(rl.Rectangle(x, y, width, 76), 0.4, 8, COLORS.BLACK_TRANSLUCENT)
+    text_width = measure_text_cached(self._font_semi_bold, label, size).x
+    rl.draw_text_ex(self._font_semi_bold, label, rl.Vector2(x + (width - text_width) / 2, y + 16), size, 0, COLORS.WHITE)
 
   def user_interacting(self) -> bool:
     return self._exp_button.is_pressed

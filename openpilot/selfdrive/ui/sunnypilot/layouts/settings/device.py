@@ -111,9 +111,10 @@ class DeviceLayoutSP(DeviceLayout):
     )
 
     items = [
-      button_item_sp(lambda: tr("Last road clip"), lambda: tr("REPLAY"),
-                     lambda: tr("Watch the latest completed road preview with the ignition off. "
-                                "Playback stops when the device sleeps or the car starts."),
+      button_item_sp(lambda: tr("Driving recordings"), lambda: tr("REPLAY"),
+                     lambda: tr("Road and wide road video record automatically during drives. Replay shows the latest "
+                                "completed road preview with ignition off. Cabin video and microphone uploads have separate "
+                                "switches in Toggles. No parking recorder."),
                      callback=lambda: gui_app.push_widget(RoadReplay()), enabled=lambda: replay_allowed(ui_state)),
       LineSeparator(),
       text_item(lambda: tr("Storage and memory"), lambda: resource_status(ui_state.sm),

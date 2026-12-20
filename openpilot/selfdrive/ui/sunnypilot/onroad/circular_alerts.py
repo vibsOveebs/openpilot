@@ -16,7 +16,6 @@ from openpilot.system.ui.lib.text_measure import measure_text_cached
 
 class CircularAlertsRenderer:
   def __init__(self):
-    self._green_light_alert_img = gui_app.texture("../../sunnypilot/selfdrive/assets/images/green_light.png", 250, 250)
     self._lead_depart_alert_img = gui_app.texture("../../sunnypilot/selfdrive/assets/images/lead_depart.png", 250, 250)
 
     self._e2e_alert_display_timer = 0
@@ -33,8 +32,9 @@ class CircularAlertsRenderer:
     sm = ui_state.sm
     lp_sp = sm['longitudinalPlanSP']
     car_state = sm['carState']
-    self._green_light_alert = lp_sp.e2eAlerts.greenLightAlert
-    self._lead_depart_alert = lp_sp.e2eAlerts.leadDepartAlert
+    fresh = sm.updated["longitudinalPlanSP"] and sm.all_checks(["longitudinalPlanSP", "carState"])
+    self._green_light_alert = fresh and lp_sp.e2eAlerts.greenLightAlert
+    self._lead_depart_alert = fresh and lp_sp.e2eAlerts.leadDepartAlert
     self._is_standstill = car_state.standstill
 
     if not ui_state.started:
@@ -43,7 +43,9 @@ class CircularAlertsRenderer:
     self._allow_e2e_alerts = sm['selfdriveState'].alertSize == log.SelfdriveState.AlertSize.none and \
                              ui_state.received_since_started('driverStateV2')
 
-    if self._green_light_alert or self._lead_depart_alert:
+    if not self._is_standstill or not sm.all_checks(["longitudinalPlanSP", "carState"]):
+      self._e2e_alert_display_timer = 0
+    elif self._green_light_alert or self._lead_depart_alert:
       self._e2e_alert_display_timer = 3 * gui_app.target_fps
       # reset onroad sleep timer for e2e alerts
       ui_state.reset_onroad_sleep_timer()
@@ -53,8 +55,8 @@ class CircularAlertsRenderer:
       self._e2e_alert_display_timer -= 1
 
       if self._green_light_alert:
-        self._alert_text = "GREEN\nLIGHT"
-        self._alert_img = self._green_light_alert_img
+        self._alert_text = "CHECK\nTRAFFIC"
+        self._alert_img = None
       elif self._lead_depart_alert:
         self._alert_text = "LEAD VEHICLE\nDEPARTING"
         self._alert_img = self._lead_depart_alert_img
@@ -92,7 +94,7 @@ class CircularAlertsRenderer:
     if self._e2e_alert_display_timer == 0 and ui_state.standstill_timer and self._is_standstill:
       frame_color = rl.Color(255, 255, 255, 75)
     else:
-      frame_color = rl.Color(255, 255, 255, 75) if is_pulsing else rl.Color(0, 255, 0, 75)
+      frame_color = rl.Color(255, 255, 255, 75) if is_pulsing else rl.Color(255, 192, 29, 100)
 
     # Draw Circle
     rl.draw_circle_v(center, e2e_alert_size, rl.Color(0, 0, 0, 190))
@@ -106,7 +108,7 @@ class CircularAlertsRenderer:
       rl.draw_texture_ex(self._alert_img, rl.Vector2(img_x, img_y), 0.0, 1.0, rl.WHITE)
 
     # Draw Text
-    txt_color = rl.Color(255, 255, 255, 255) if is_pulsing else rl.Color(0, 255, 0, 190)
+    txt_color = rl.WHITE if is_pulsing else rl.Color(255, 200, 80, 255)
     font = gui_app.font(FontWeight.BOLD)
     text_size = 48
     spacing = 0
@@ -115,6 +117,8 @@ class CircularAlertsRenderer:
 
     # Position text at bottom of alert circle
     bottom_y = (alert_rect.y + alert_rect.height) - (alert_rect.height / 7)
+    if self._alert_img is None:
+      bottom_y = center.y + len(lines) * text_size * FONT_SCALE / 2
 
     # Draw lines upwards from bottom
     current_y = bottom_y - (len(lines) * text_size * FONT_SCALE)

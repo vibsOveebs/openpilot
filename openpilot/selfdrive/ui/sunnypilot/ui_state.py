@@ -16,6 +16,7 @@ from openpilot.sunnypilot.models.helpers import ACTIVE_BUNDLE_KEYS, get_active_s
 from openpilot.sunnypilot.sunnylink.sunnylink_state import SunnylinkState
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.sunnypilot.widgets.screen_saver import ScreenSaverSP
+from openpilot.selfdrive.ui.sunnypilot.es_camera import CameraAdvisory, EdgeCue
 
 OpenpilotState = log.SelfdriveState.OpenpilotState
 MADSState = custom.ModularAssistiveDrivingSystem.ModularAssistiveDrivingSystemState
@@ -39,6 +40,8 @@ class UIStateSP:
 
   def __init__(self):
     self.params = Params()
+    self.es_camera = CameraAdvisory()
+    self.es_edge = EdgeCue()
     self.CP_SP: custom.CarParamsSP | None = None
     self.has_icbm: bool = False
     self.is_sp_release: bool = self.params.get_bool("IsReleaseSpBranch")
@@ -76,6 +79,8 @@ class UIStateSP:
     self._sp_initialized: bool = False
 
   def update(self) -> None:
+    self.es_camera.update(self)
+    self.es_edge.update(self)
     if self.sunnylink_enabled:
       self.sunnylink_state.start()
     else:

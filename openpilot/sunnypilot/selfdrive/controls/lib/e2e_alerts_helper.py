@@ -5,6 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 
+import math
 from openpilot.cereal import messaging, custom
 
 from openpilot.common.params import Params
@@ -38,6 +39,8 @@ class E2EAlertsHelper:
     self.lead_depart_alert_enabled = self._params.get_bool("LeadDepartAlert")
 
     self.green_light_trigger_timer = 0
+    self.short_path_frames = 0
+    self.path_cue_allowed = False
     self.lead_depart_trigger_timer = 0
     self.last_lead_distance = -1
     self.last_moving_frame = -1
@@ -60,7 +63,6 @@ class E2EAlertsHelper:
     CC = sm['carControl']
 
     model_x = sm['modelV2'].position.x
-    max_idx = len(model_x) - 1
     self.has_lead = sm['radarState'].leadOne.present
     lead_dRel = sm['radarState'].leadOne.dRel
 
@@ -73,17 +75,30 @@ class E2EAlertsHelper:
 
     self.allowed = not moving and not CS.gasPressed and not CC.enabled and not recent_moving
 
-    # Green Light Alert
+    # A path opening is only a cue to look up. Never report a signal color.
+    # Require a sustained short prediction before arming and expire on missing data.
+    horizon = model_x[-1] if len(model_x) else None
+    valid = (self.green_light_alert_enabled and self.allowed and standstill and not self.has_lead
+             and horizon is not None and math.isfinite(horizon) and 0 < horizon < 500
+             and CS.gearShifter == "drive" and CS.canValid
+             and sm.all_checks(["carState", "carControl", "modelV2", "radarState"]))
+    if not valid:
+      self.short_path_frames = 0
+    elif horizon < GREEN_LIGHT_X_THRESHOLD - 5:
+      self.short_path_frames = min(self.short_path_frames + 1, int(1 / DT_MDL))
+    elif self.green_light_state == E2EStates.INACTIVE:
+      self.short_path_frames = 0
+    self.path_cue_allowed = valid and self.short_path_frames * DT_MDL >= 1.0
     green_light_trigger = False
-    if self.green_light_state == E2EStates.ARMED:
-      if model_x[max_idx] > GREEN_LIGHT_X_THRESHOLD:
+    if self.green_light_state == E2EStates.ARMED and self.path_cue_allowed:
+      if horizon > GREEN_LIGHT_X_THRESHOLD:
         self.green_light_trigger_timer += 1
       else:
         self.green_light_trigger_timer = 0
 
       if self.green_light_trigger_timer * DT_MDL > TRIGGER_TIMER_THRESHOLD:
         green_light_trigger = True
-    elif self.green_light_state != E2EStates.ARMED:
+    else:
       self.green_light_trigger_timer = 0
 
     # Lead Departure Alert
@@ -153,7 +168,7 @@ class E2EAlertsHelper:
     self.green_light_state, self.green_light_alert = self.update_state_machine(
       self.green_light_state,
       self.green_light_alert_enabled,
-      self.allowed and not self.has_lead,
+      self.path_cue_allowed,
       green_light_trigger
     )
 

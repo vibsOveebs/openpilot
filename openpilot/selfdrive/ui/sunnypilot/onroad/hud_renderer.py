@@ -139,6 +139,14 @@ class HudRendererSP(HudRenderer):
       if right:
         rl.draw_rectangle(int(rect.x + rect.width - 16), top, 16, height, amber)
 
+    if (ui_state.es_camera.warning or ui_state.es_edge.warning) and rect.width >= 1200 and ui_state.sm["selfdriveState"].alertSize == "none":
+      label = "CAMERA  ·  CHECK SIDES" if ui_state.es_camera.warning else "CHECK ROAD EDGE"
+      size = 36
+      text = measure_text_cached(self._font_semi_bold, label, size)
+      x, y = rect.x + rect.width / 2, rect.y + 348
+      rl.draw_rectangle_rounded(rl.Rectangle(x - text.x / 2 - 20, y, text.x + 40, 62), 0.35, 8, COLORS.BLACK_TRANSLUCENT)
+      rl.draw_text_ex(self._font_semi_bold, label, rl.Vector2(x - text.x / 2, y + (62 - text.y) / 2), size, 0, rl.Color(255, 201, 88, 255))
+
     if percent is None:
       return
     label = f"STEER CMD  {percent}%"

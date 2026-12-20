@@ -5,6 +5,7 @@ This file is part of sunnypilot and is licensed under the MIT License.
 See the LICENSE.md file in the root directory for more details.
 """
 from openpilot.common.params import Params
+from openpilot.common.hardware import HARDWARE
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.sunnypilot.widgets.list_view import toggle_item_sp, multiple_button_item_sp
@@ -57,11 +58,9 @@ class VisualsLayout(Widget):
         None,
       ),
       "GreenLightAlert": (
-        lambda: tr("Green Traffic Light Alert (Beta)"),
-        tr("A chime and on-screen alert will play when the traffic light you are waiting for " +
-           "turns green and you have no vehicle in front of you." +
-           "<br>Note: This chime is only designed as a notification. " +
-           "It is the driver's responsibility to observe their environment and make decisions accordingly."),
+        lambda: tr("Check Traffic Alert (Beta)"),
+        tr("While stopped with no lead vehicle, a chime can indicate that the predicted path ahead has opened. "
+           "This cannot confirm a green light. Check signals, crossing traffic and pedestrians yourself."),
         None,
       ),
       "LeadDepartAlert": (
@@ -120,7 +119,26 @@ class VisualsLayout(Widget):
       inline=False
     )
 
-    items = list(self._toggles.values()) + [
+    camera = ui_state.es_camera
+    self._camera_toggle = toggle_item_sp(
+      title=lambda: tr("Camera Side Alert (Lab)") + (" · Loading" if camera.pending else " · Unavailable" if camera.failed else ""),
+      description=tr("Optional CarrotPilot V-ASM. Downloads about 22 MB on first use. Use Wi-Fi with the ignition off. "
+                     "During a turn signal it checks both side windows using local cabin images. No images are saved "
+                     "or uploaded by this feature. Coverage is unverified. Always check both sides. "
+                     "Factory warnings and steering are independent."),
+      initial_state=camera.enabled, enabled=lambda: ui_state.is_offroad() and not ui_state.ignition,
+      callback=lambda value: camera.select(value, ui_state),
+    )
+    self._camera_toggle.set_visible(HARDWARE.get_device_type() == "tizi")
+    self._edge_toggle = toggle_item_sp(
+      title=lambda: tr("Road Edge Warning"),
+      description=tr("When you signal, the forward camera model can flag a nearby road edge. "
+                     "This visual reminder never controls the car."),
+      initial_state=ui_state.es_edge.enabled, callback=ui_state.es_edge.select, enabled=ui_state.is_offroad,
+    )
+    self._edge_toggle.set_visible(HARDWARE.get_device_type() == "tizi")
+    items = [self._toggles["BlindSpot"], self._edge_toggle, self._camera_toggle]
+    items += [v for k, v in self._toggles.items() if k != "BlindSpot"] + [
       self._chevron_info,
       self._dev_ui_info,
     ]
@@ -128,6 +146,8 @@ class VisualsLayout(Widget):
 
   def _update_state(self):
     super()._update_state()
+    self._camera_toggle.action_item.set_state(ui_state.es_camera.enabled or ui_state.es_camera.pending)
+    self._edge_toggle.action_item.set_state(ui_state.es_edge.enabled)
 
     for param in self._toggle_defs:
       self._toggles[param].action_item.set_state(self._params.get_bool(param))

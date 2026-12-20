@@ -29,7 +29,8 @@ class TestEsDisplay(TestCase):
     self.cc = structs.CarControl()
     self.cc.latActive = True
     streams = Streams(carControl=self.cc, carOutput=Obj(actuatorsOutput=self.cc.actuators))
-    self.ui = Obj(CP=cp, sm=streams, blindspot=True, received_since_started=lambda s: True)
+    self.ui = Obj(CP=cp, sm=streams, blindspot=True, es_camera=Obj(warning=False), es_edge=Obj(warning=False),
+                  received_since_started=lambda s: True)
     self.frame()
     self.frame()
 

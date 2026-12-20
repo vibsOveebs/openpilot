@@ -8,6 +8,7 @@ DISPLAY_DEFAULTS = {
   "ShowTurnSignals": True,
   "StandstillTimer": True,
   "LeadDepartAlert": True,
+  "GreenLightAlert": True,  # advisory "Check Traffic" cue, never a go signal
   "ChevronInfo": 4,     # distance, speed and time when supported
   "SpeedLimitMode": 2,  # warning only
 }

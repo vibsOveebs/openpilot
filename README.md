@@ -1,8 +1,12 @@
 # Lexus ES • comma 3X • openpilot 1.0
 
-**Experimental build for bench evaluation. No vehicle or physical 3X validation yet. Do not uninstall a working system until the installed branch, OS, backups and recovery plan have been checked.**
+**Bench evaluation only. Do not uninstall a working system for this build.** A direct return to DragonPilot 0.10.3 failed in ARM64 user-space tests. The 3X and Lexus have not been tested on physical hardware.
 
 This branch uses [sunnypilot staging 997f88c](https://github.com/sunnypilot/sunnypilot/tree/997f88c88e341758ec14b9b6d0aa5e75a2f162bb), which reports openpilot 1.0 and sunnypilot 2026.003.000. It ships prebuilt ARM64 software and targets AGNOS `20.8-sunnypilot.1`. The older DragonPilot branch in this repository uses a different stack. We kept the steering, safety and model files from a single upstream build. See the [Toyota and Lexus profiles](opendbc_repo/opendbc/car/toyota/values.py) and [MADS logic](openpilot/sunnypilot/mads/mads.py).
+
+[Feature list, default settings and video retention](ES_FEATURES.md)
+
+**New on the 3X** — Under **Settings → Device**, check storage and RAM or replay the last completed road preview with ignition off. New installations enable native BSM alerts, the steering arc, turn indicators, standstill timer, supported lead metrics, lead departure chime and speed limit warning. Existing choices are respected.
 
 ### What to expect
 
@@ -15,11 +19,13 @@ This branch uses [sunnypilot staging 997f88c](https://github.com/sunnypilot/sunn
 
 ### Migration and recovery
 
-1. While safely parked, identify the current DragonPilot version, branch and AGNOS version under **Settings → Software**. Save the original installer URL and back up routes and settings you need. Verify access to recovery and stable power and Wi-Fi before any change. Changing from AGNOS 18.4 triggers an OS change. This migration has not been run on hardware.
-2. The setup route does not require installing stock openpilot first. **Uninstall may erase all local data**, including video, settings and calibration. The DragonPilot 0.11.1 build reviewed requests a [system reset](https://github.com/dragonpilot/dragonpilot/blob/94ad85c/system/hardware/tici/hardware.py) with a [destructive erase](https://github.com/dragonpilot/dragonpilot/blob/94ad85c/system/ui/tici_reset.py). Only after the version and recovery checks, on that build the path is **Settings → Software → Uninstall**. Stop if the menu or warnings differ.
-3. In setup, connect Wi-Fi, choose **Custom Software**, review the warning and enter `installer.comma.ai/vibsoveebs/1.0-es3x`. This tracks the branch. Verify the revision before installation. Maintain uninterrupted power through downloads, OS updates and reboots.
+**Known rollback problem** — Both branch installers downloaded as ARM64 executables. In the AGNOS 16 environment the new updater's libraries resolved and its Python manifest reader loaded. In the reverse direction, the original DragonPilot e3c05cb updater failed to import `pyray.GuiTextAlignment` in the new OS environment. The alternate Weston executable also lacked `libzmq.so.5`. The download URL alone cannot restore a working device. Until a recovery path is proven, treat the following as reference for a test bench only.
+
+1. While safely parked, identify the current DragonPilot version and branch under **Settings → Software**. Check AGNOS if displayed. Save the original installer URL and back up routes and settings you need. Verify access to recovery and stable power and Wi-Fi before any change. The [DragonPilot 0.10.3 branch](https://github.com/dragonpilot/dragonpilot/blob/0.10.3/launch_env.sh) at e3c05cb targets AGNOS 16. Both 16 and 18.4 require an OS change. This migration has not been run on hardware.
+2. The setup route does not require installing stock openpilot first. **Uninstall may erase all local data**, including video, settings and calibration. The DragonPilot 0.10.3 build reviewed requests a [system reset](https://github.com/dragonpilot/dragonpilot/blob/e3c05cbf5de5de08f7e90f13f43556bc141e09c8/system/hardware/tici/hardware.py) with a [destructive erase](https://github.com/dragonpilot/dragonpilot/blob/e3c05cbf5de5de08f7e90f13f43556bc141e09c8/system/ui/tici_reset.py). Only after the version and recovery checks, on that build the path is **Settings → Software → Uninstall**. Stop if the menu or warnings differ.
+3. **Target Branch** only lists branches of the current repository. In setup, connect Wi-Fi, choose **Custom Software**, review the warning and enter `installer.comma.ai/vibsoveebs/1.0-es3x`. This tracks the branch. Verify the revision before installation. Maintain uninterrupted power through downloads, OS updates and reboots.
 4. Complete onboarding. Before any driving evaluation, confirm branch, OS, vehicle recognition, driver monitoring, calibration status and absence of CAN, camera, steering, hardware or update errors. Stop on any mismatch. Bench and controlled closed-course checks with a qualified operator are still needed for engagement, override and disengagement.
-5. If setup is accessible, use the saved working installer or `openpilot.comma.ai` for stock recovery. Changing back may require another OS update. For boot failures consult [comma support](https://comma.ai/support) and [the official recovery tool](https://flash.comma.ai/). Treat reflashing as destructive.
+5. Stock setup at `openpilot.comma.ai` returned an ARM64 installer. It has not been tested as a recovery path on hardware. Contact [comma support](https://comma.ai/support) for recovery guidance. The [official factory recovery tool](https://flash.comma.ai/) is destructive.
 
 ### Panoramic playback on a computer
 
@@ -36,6 +42,7 @@ Use equirectangular mode in a compatible player. This local exporter assumes 20 
 * Linux host, Toyota car and safety suites — 1,296 passed and 167 skipped. The ES Toyota safety test accepted ±1,500 with matching history and rejected ±1,501.
 * ARM64 user-space emulation with the target AGNOS filesystem — 34 MADS tests passed. Five [ES tests](openpilot/selfdrive/ui/tests/test_es3x.py) passed on both ARM64 and Linux x86-64, including all 3,001 signed command values, stale data, both BSM sides and rate limiting. The separate synthetic sequence used MAIN off → on → brake → release → off, zero set speed and cruise inactive throughout. Lateral state was off → on → on → on → off.
 * Mocked HUD draw calls and simulated safety status. Verified the seven AGNOS images against the pinned manifest. Verified the installer response for device type `tizi`. Synthetic two-color HEVC inputs produced a 1920 × 960, 20 fps panorama with the road centered.
+* An additional ARM64 run covered 47 tests including the five ES tests, temporary test folders for each deletion and simulated upload case, road-edge logic, first-run preferences, local replay and resource guards. An isolated Linux test using 200,000 synthetic paths capped the metadata cache at 8,192 entries. The ARM64 decoder processed a short synthetic H.264 preview three times. Graphics calls were mocked.
 * No full device boot, firmware flashing, real sensors, physical buttons, driver monitoring, steering rack, live display, real recordings or road tests. These checks cannot guarantee installation success or driving safety.
 
 ### Feature references

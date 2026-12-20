@@ -7,6 +7,8 @@ See the LICENSE.md file in the root directory for more details.
 from openpilot.selfdrive.ui.layouts.settings.device import DeviceLayout
 from openpilot.selfdrive.ui.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.es_resources import resource_status
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.es_replay import RoadReplay, replay_allowed
 from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
@@ -109,6 +111,15 @@ class DeviceLayoutSP(DeviceLayout):
     )
 
     items = [
+      button_item_sp(lambda: tr("Last road clip"), lambda: tr("REPLAY"),
+                     lambda: tr("Watch the latest completed road preview with the ignition off. "
+                                "Playback stops when the device sleeps or the car starts."),
+                     callback=lambda: gui_app.push_widget(RoadReplay()), enabled=lambda: replay_allowed(ui_state)),
+      LineSeparator(),
+      text_item(lambda: tr("Storage and memory"), lambda: resource_status(ui_state.sm),
+                lambda: tr("Old recordings are recycled below 10% free space or 5 GiB. Active segments are skipped. "
+                           "Marked clips get priority, but may still be erased. Back up important video.")),
+      LineSeparator(),
       text_item(lambda: tr("Dongle ID"), self._params.get("DongleId") or (lambda: tr("N/A"))),
       LineSeparator(),
       text_item(lambda: tr("Serial"), self._params.get("HardwareSerial") or (lambda: tr("N/A"))),

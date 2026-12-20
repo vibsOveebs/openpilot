@@ -21,6 +21,7 @@ from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware.hw import Paths
 
 from openpilot.sunnypilot.system.params_migration import run_migration
+from openpilot.sunnypilot.system.es3x_defaults import apply_display_defaults
 
 
 def manager_init() -> None:
@@ -55,6 +56,8 @@ def manager_init() -> None:
     params.put_bool("AlwaysOnDM", True, block=True)
 
   # set unset params to their default value
+  if not PC and HARDWARE.get_device_type() == "tizi":
+    apply_display_defaults(params)
   for k in params.all_keys():
     default_value = params.get_default_value(k)
     if default_value is not None and params.get(k) is None:

@@ -30,8 +30,7 @@ class VisualsLayout(Widget):
     self._toggle_defs = {
       "BlindSpot": (
         lambda: tr("Show Blind Spot Warnings"),
-        tr("Enabling this will display warnings when a vehicle is detected in your " +
-           "blind spot as long as your car has BSM supported."),
+        tr("Show blind spot alerts on supported vehicles. On the Lexus ES, an amber edge also shows which side reports a vehicle. Always check mirrors and blind spots."),
         None,
       ),
       "TorqueBar": (

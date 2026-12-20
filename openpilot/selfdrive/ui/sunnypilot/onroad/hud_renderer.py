@@ -16,6 +16,7 @@ from openpilot.selfdrive.ui.sunnypilot.onroad.smart_cruise_control import SmartC
 from openpilot.selfdrive.ui.sunnypilot.onroad.turn_signal import TurnSignalController
 from openpilot.selfdrive.ui.sunnypilot.onroad.circular_alerts import CircularAlertsRenderer
 from openpilot.selfdrive.ui.sunnypilot.onroad.speed_renderer import SpeedRenderer
+from openpilot.selfdrive.ui.sunnypilot.onroad.es_display import read_es_display
 from openpilot.selfdrive.ui.ui_state import ui_state, UIStatus
 from openpilot.selfdrive.ui.onroad.hud_renderer import HudRenderer, UI_CONFIG, FONT_SIZES, COLORS, CRUISE_DISABLED_CHAR
 from openpilot.system.ui.lib.application import gui_app
@@ -128,6 +129,30 @@ class HudRendererSP(HudRenderer):
   def _draw_current_speed(self, rect: rl.Rectangle) -> None:
     self.speed_renderer.render(rect)
 
+  def _draw_es_display(self, rect: rl.Rectangle) -> None:
+    percent, left, right = read_es_display(ui_state)
+    if left or right:
+      amber = rl.Color(255, 192, 29, 245)
+      top, height = int(rect.y + rect.height * 0.28), int(rect.height * 0.44)
+      if left:
+        rl.draw_rectangle(int(rect.x), top, 16, height, amber)
+      if right:
+        rl.draw_rectangle(int(rect.x + rect.width - 16), top, 16, height, amber)
+
+    if percent is None:
+      return
+    label = f"STEER CMD  {percent}%"
+    size = 36
+    width = 376
+    # Reserve the central speed and turn indicators and the right developer column.
+    x = rect.x + rect.width - 260 - width
+    if x < rect.x + rect.width / 2 + 240:
+      return
+    y = rect.y + 60
+    text = measure_text_cached(self._font_semi_bold, label, size)
+    rl.draw_rectangle_rounded(rl.Rectangle(x, y, width, 76), 0.4, 8, COLORS.BLACK_TRANSLUCENT)
+    rl.draw_text_ex(self._font_semi_bold, label, rl.Vector2(x + (width - text.x) / 2, y + (76 - text.y) / 2), size, 0, COLORS.WHITE)
+
   def _render(self, rect: rl.Rectangle) -> None:
     super()._render(rect)
 
@@ -144,3 +169,4 @@ class HudRendererSP(HudRenderer):
     self.turn_signal_controller.render(rect)
     self.circular_alerts_renderer.render(rect)
     self.rocket_fuel.render(rect, ui_state.sm)
+    self._draw_es_display(rect)

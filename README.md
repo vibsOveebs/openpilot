@@ -1,3 +1,51 @@
+# Lexus ES • comma 3X • openpilot 1.0
+
+**Experimental build for bench evaluation. No vehicle or physical 3X validation yet. Do not uninstall a working system until the installed branch, OS, backups and recovery plan have been checked.**
+
+This branch uses [sunnypilot staging 997f88c](https://github.com/sunnypilot/sunnypilot/tree/997f88c88e341758ec14b9b6d0aa5e75a2f162bb), which reports openpilot 1.0 and sunnypilot 2026.003.000. It ships prebuilt ARM64 software and targets AGNOS `20.8-sunnypilot.1`. The older DragonPilot branch in this repository uses a different stack. We kept the steering, safety and model files from a single upstream build. See the [Toyota and Lexus profiles](opendbc_repo/opendbc/car/toyota/values.py) and [MADS logic](openpilot/sunnypilot/mads/mads.py).
+
+### What to expect
+
+* The target is `LEXUS_ES_TSS2`, listed for the 2019–25 ES, including the 2023 model year. Actual recognition depends on vehicle firmware and configuration. Never force a different fingerprint.
+* **MAIN can enable lane centering even when cruise speed is unset. Braking or pressing CANCEL can leave steering active.** The tested sequence used a change from MAIN off to on. MAIN off disabled lateral assist. Confirm the steering indicator and take control whenever needed. The driver handles speed and braking with cruise disengaged. Steering remains subject to speed, driver override, attention, faults and vehicle limits. It is unavailable at standstill on this profile.
+* While parked, review **Settings → Steering → Modular Assistive Driving System (MADS) → Customize MADS**. The simulated configuration had **Toggle with Main Cruise** and **Unified Engagement Mode** on and **Steering Mode on Brake Pedal → Remain Active**. Choose **Disengage** if you want the brake to end assist. Do not assume which settings survived a migration.
+* **STEER CMD** shows absolute steering command usage after rate limiting on the full-width HUD. 100% corresponds to a command magnitude of 1,500. This is neither measured wheel torque in N·m nor an estimate of unused safe torque. The indicator hides with inactive lateral control, insufficient width or invalid data. No increase to control limits.
+* **Settings → Visuals → Show Blind Spot Warnings** enables amber edges from native left and right vehicle reports when factory BSM is recognized. An unlit edge is never an all-clear. Check mirrors and look over your shoulder. Leave experimental Toyota BSM polling off. Other available options include Steering Arc, Display Metrics Below Chevron, Lead Departure Alert (Beta) and Green Traffic Light Alert (Beta). Availability depends on the vehicle and active mode.
+* The selectable application language is English. The inherited documentation below describes the upstream project and its installers. Use the branch-specific information here for this build.
+
+### Migration and recovery
+
+1. While safely parked, identify the current DragonPilot version, branch and AGNOS version under **Settings → Software**. Save the original installer URL and back up routes and settings you need. Verify access to recovery and stable power and Wi-Fi before any change. Changing from AGNOS 18.4 triggers an OS change. This migration has not been run on hardware.
+2. The setup route does not require installing stock openpilot first. **Uninstall may erase all local data**, including video, settings and calibration. The DragonPilot 0.11.1 build reviewed requests a [system reset](https://github.com/dragonpilot/dragonpilot/blob/94ad85c/system/hardware/tici/hardware.py) with a [destructive erase](https://github.com/dragonpilot/dragonpilot/blob/94ad85c/system/ui/tici_reset.py). Only after the version and recovery checks, on that build the path is **Settings → Software → Uninstall**. Stop if the menu or warnings differ.
+3. In setup, connect Wi-Fi, choose **Custom Software**, review the warning and enter `installer.comma.ai/vibsoveebs/1.0-es3x`. This tracks the branch. Verify the revision before installation. Maintain uninterrupted power through downloads, OS updates and reboots.
+4. Complete onboarding. Before any driving evaluation, confirm branch, OS, vehicle recognition, driver monitoring, calibration status and absence of CAN, camera, steering, hardware or update errors. Stop on any mismatch. Bench and controlled closed-course checks with a qualified operator are still needed for engagement, override and disengagement.
+5. If setup is accessible, use the saved working installer or `openpilot.comma.ai` for stock recovery. Changing back may require another OS update. For boot failures consult [comma support](https://comma.ai/support) and [the official recovery tool](https://flash.comma.ai/). Treat reflashing as destructive.
+
+### Panoramic playback on a computer
+
+Install Python 3 and FFmpeg with v360 and libx264. Copy a single, matched segment containing `ecamera.hevc` and `dcamera.hevc` to the computer. From this checkout run
+
+```sh
+python es_tools/export360.py "path/to/segment" "panorama.mp4"
+```
+
+Use equirectangular mode in a compatible player. This local exporter assumes 20 fps, aligns first frames and stops with the shorter stream. It estimates lens geometry and cannot recover missing views, dropped frames or occluded areas. It produces an approximate wide-road and cabin panorama for review only. No live surround view. The tool does not upload files or enable cabin recording. **Record and Upload Driver Camera** can expose private cabin footage to uploads. Respect passenger privacy and keep recordings private.
+
+### Test record
+
+* Linux host, Toyota car and safety suites — 1,296 passed and 167 skipped. The ES Toyota safety test accepted ±1,500 with matching history and rejected ±1,501.
+* ARM64 user-space emulation with the target AGNOS filesystem — 34 MADS tests passed. Five [ES tests](openpilot/selfdrive/ui/tests/test_es3x.py) passed on both ARM64 and Linux x86-64, including all 3,001 signed command values, stale data, both BSM sides and rate limiting. The separate synthetic sequence used MAIN off → on → brake → release → off, zero set speed and cruise inactive throughout. Lateral state was off → on → on → on → off.
+* Mocked HUD draw calls and simulated safety status. Verified the seven AGNOS images against the pinned manifest. Verified the installer response for device type `tizi`. Synthetic two-color HEVC inputs produced a 1920 × 960, 20 fps panorama with the road centered.
+* No full device boot, firmware flashing, real sensors, physical buttons, driver monitoring, steering rack, live display, real recordings or road tests. These checks cannot guarantee installation success or driving safety.
+
+### Feature references
+
+[Xpilot blind spot edges](https://github.com/onemiless/xpilot-plugins/blob/main/plugins/blindspot_edges/plugin.json) inspired the side indicators. [CarrotPilot camera BSD](https://github.com/ajouatom/openpilot/blob/carrot-wip/docs/pr559_visual_bsd_20261020.md) and [StarPilot parking monitoring](https://github.com/jixiexiaoge/StarPilot) are separate experimental features excluded here. The panorama concept follows [comma's wide-road and cabin playback](https://blog.comma.ai/0816release/).
+
+---
+
+## Upstream README
+
 ![](https://user-images.githubusercontent.com/47793918/233812617-beab2e71-57b9-479e-8bff-c3931347ca40.png)
 
 ## 🌞 What is sunnypilot?

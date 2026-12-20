@@ -131,6 +131,11 @@ class HudRendererSP(HudRenderer):
 
   def _draw_es_display(self, rect: rl.Rectangle) -> None:
     percent, left, right = read_es_display(ui_state)
+    if getattr(ui_state, "recording_cabin", False) and rect.width >= 1640 and ui_state.sm["selfdriveState"].alertSize == "none":
+      notice = "CABIN + MIC ON" if ui_state.recording_audio else "CABIN ON"
+      point = rl.Vector2(rect.x + rect.width - 598, rect.y + 156)
+      rl.draw_rectangle_rounded(rl.Rectangle(point.x - 14, point.y - 9, 260, 54), 0.4, 8, COLORS.BLACK_TRANSLUCENT)
+      rl.draw_text_ex(self._font_semi_bold, notice, point, 30, 0, COLORS.WHITE)
     if left or right:
       amber = rl.Color(255, 192, 29, 245)
       top, height = int(rect.y + rect.height * 0.28), int(rect.height * 0.44)

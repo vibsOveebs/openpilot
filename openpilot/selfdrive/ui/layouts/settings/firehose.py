@@ -5,26 +5,26 @@ from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.lib.text_measure import measure_text_cached
 from openpilot.system.ui.lib.scroll_panel import GuiScrollPanel
 from openpilot.system.ui.lib.wrap_text import wrap_text
-from openpilot.selfdrive.ui.mici.layouts.settings.firehose import FirehoseLayoutBase
+from openpilot.system.ui.widgets import Widget
 
-TITLE = tr_noop("Firehose Mode")
+TITLE = tr_noop("Local recordings")
 DESCRIPTION = tr_noop(
-  "sunnypilot learns to drive by watching humans, like you, drive.\n\n"
-  + "Firehose Mode allows you to maximize your training data uploads to improve "
-  + "openpilot's driving models. More data means bigger models, which means better driving."
+  "Road and wide road video stay on this device. Cabin video is on by default. "
+  "Its full view can include the driver and passengers. Tell everyone before recording."
 )
 INSTRUCTIONS = tr_noop(
-  "For maximum effectiveness, bring your device inside and connect to a good USB-C adapter and Wi-Fi weekly.\n\n"
-  + "Firehose Mode can also work while you're driving if connected to a hotspot or unlimited SIM card.\n\n\n"
-  + "Frequently Asked Questions\n\n"
-  + "Does it matter how or where I drive? Nope, just drive as you normally would.\n\n"
-  + "Do all of my segments get pulled in Firehose Mode? No, we selectively pull a subset of your segments.\n\n"
-  + "What's a good USB-C adapter? Any fast phone or laptop charger should be fine.\n\n"
-  + "Does it matter which software I run? Yes, only upstream openpilot (and particular forks) are able to be used for training."
+  "Under Toggles, choose whether to record cabin video or audio. Audio is off by default. "
+  "Driver monitoring works independently. Under Device, replay the latest clips with the ignition off. "
+  "Older clips are erased as space runs low. Anyone with device access may see them.\n\n"
+  "Automatic uploads, remote viewing and automatic external copies are disabled. Only a clip you select and confirm can go to ES Clips. "
+  "Software downloads and device registration still use the network."
 )
 
 
-class FirehoseLayout(FirehoseLayoutBase):
+class FirehoseLayout(Widget):
+  GRAY = rl.Color(68, 68, 68, 255)
+  LIGHT_GRAY = rl.Color(228, 228, 228, 255)
+
   def __init__(self):
     super().__init__()
     self._scroll_panel = GuiScrollPanel()
@@ -65,22 +65,8 @@ class FirehoseLayout(FirehoseLayoutBase):
     rl.draw_rectangle(x, y, w, 2, self.GRAY)
     y += 30 + 20
 
-    # Status
-    status_text, status_color = self._get_status()
-    y = self._draw_wrapped_text(x, y, w, status_text, gui_app.font(FontWeight.BOLD), 60, status_color)
-    y += 20 + 20
-
-    # TODO: add back once reliable
-    # Contribution count (if available)
-    #if self._segment_count > 0:
-    #  contrib_text = trn("{} segment of your driving is in the training dataset so far.",
-    #                     "{} segments of your driving is in the training dataset so far.", self._segment_count).format(self._segment_count)
-    #  y = self._draw_wrapped_text(x, y, w, contrib_text, gui_app.font(FontWeight.BOLD), 52, rl.WHITE)
-    #  y += 20 + 20
-
-    # Separator
-    rl.draw_rectangle(x, y, w, 2, self.GRAY)
-    y += 30 + 20
+    y = self._draw_wrapped_text(x, y, w, tr("Recording uploads disabled"), gui_app.font(FontWeight.BOLD), 56, rl.WHITE)
+    y += 40
 
     # Instructions
     y = self._draw_wrapped_text(x, y, w, tr(INSTRUCTIONS), gui_app.font(FontWeight.NORMAL), 40, self.LIGHT_GRAY)

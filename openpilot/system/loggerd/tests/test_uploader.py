@@ -2,6 +2,7 @@ import os
 import threading
 import logging
 import json
+from unittest import mock
 from pathlib import Path
 from openpilot.common.hardware.hw import Paths
 
@@ -46,6 +47,8 @@ cloudlog.addHandler(log_handler)
 class TestUploader(UploaderTestCase):
   def setup_method(self):
     super().openpilot_setup_method()
+    # Exercise upstream ordering with the in-memory fake transport only.
+    self.enterContext(mock.patch("openpilot.system.loggerd.uploader.reject_sharing"))
     log_handler.reset()
 
   def start_thread(self):

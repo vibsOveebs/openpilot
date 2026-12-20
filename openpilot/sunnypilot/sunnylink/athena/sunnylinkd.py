@@ -20,6 +20,7 @@ import threading
 import time
 
 from functools import partial
+from openpilot.sunnypilot.system.es_privacy import reject_sharing
 from openpilot.system.athena.rpc import boolean, dict_of, dispatcher, list_of, regex
 from openpilot.common.params import Params, ParamKeyType
 from openpilot.common.realtime import set_core_affinity
@@ -263,6 +264,7 @@ def saveParams(params_to_update: dict[str, str], compression: bool = False) -> N
 
 
 def startLocalProxy(global_end_event: threading.Event, remote_ws_uri: str, local_port: int) -> dict[str, int]:
+  reject_sharing()
   sunnylink_dongle_id = params.get("SunnylinkDongleId")
   sunnylink_api = SunnylinkApi(sunnylink_dongle_id)
 
@@ -275,6 +277,7 @@ def startLocalProxy(global_end_event: threading.Event, remote_ws_uri: str, local
 
 
 def run_session(ws_uri: str, retries: int) -> None:
+  reject_sharing()
   # each connection gets a fresh process, as in athenad: killing it on a network change drops all of its sockets and threads at once
   die_with_parent()
   start = time.monotonic()
@@ -304,6 +307,7 @@ def run_session(ws_uri: str, retries: int) -> None:
 
 
 def main(exit_event: threading.Event | None = None):
+  reject_sharing()
   exit_event = exit_event or threading.Event()
   try:
     set_core_affinity([0, 1, 2, 3])

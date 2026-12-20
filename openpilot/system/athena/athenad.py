@@ -36,6 +36,7 @@ from websocket import (ABNF, WebSocket, WebSocketException, WebSocketTimeoutExce
                        create_connection)
 
 import openpilot.cereal.messaging as messaging
+from openpilot.sunnypilot.system.es_privacy import reject_sharing
 from openpilot.cereal import log
 from opendbc.car.structs import car
 from openpilot.cereal.services import SERVICE_LIST
@@ -221,6 +222,7 @@ def fork(target: Callable, *args) -> multiprocessing.process.BaseProcess:
 
 
 def run_session(ws_uri: str, dongle_id: str, retries: int) -> None:
+  reject_sharing()
   # each connection gets a fresh process. killing it, like on a network change, drops all of its sockets and threads at once
   die_with_parent()
   start = time.monotonic()
@@ -381,6 +383,7 @@ def upload_handler(end_event: threading.Event) -> None:
 
 
 def _do_upload(upload_item: UploadItem, callback: Callable | None = None) -> requests.Response:
+  reject_sharing()
   path = upload_item.path
   compress = False
 
@@ -705,6 +708,7 @@ def uploadFileToUrl(fn: str, url: str, headers: dict[str, str]) -> UploadFilesTo
 
 @dispatcher.add_method(files_data=list_of(UPLOAD_FILE))
 def uploadFilesToUrls(files_data: list[UploadFileDict]) -> UploadFilesToUrlResponse:
+  reject_sharing()
   files = map(UploadFile.from_dict, files_data)
 
   items: list[UploadItemDict] = []
@@ -799,6 +803,7 @@ def setRouteViewed(route: str) -> dict[str, int | str]:
 
 @dispatcher.add_method(remote_ws_uri=COMMA_PROXY_URI, local_port=one_of(8022, *LOCAL_PORT_WHITELIST))
 def startLocalProxy(remote_ws_uri: str, local_port: int) -> dict[str, int]:
+  reject_sharing()
   cloudlog.debug("athena.startLocalProxy.starting")
   dongle_id = Params().get("DongleId")
   identity_token = Api(dongle_id).get_token()
@@ -883,6 +888,7 @@ def getNetworkMetered() -> bool:
 
 @dispatcher.add_method(sdp=regex(r'[\x20-\x7e\r\n]*'), enabled=boolean)
 def startStream(sdp: str, enabled: bool) -> dict:
+  reject_sharing()
   from openpilot.system.webrtc.helpers import StreamRequestBody, post_stream_request, wait_for_webrtcd
   params = Params()
   bridge_services_in = []
@@ -1203,6 +1209,7 @@ def backoff(retries: int) -> int:
 
 
 def main(exit_event: threading.Event | None = None):
+  reject_sharing()
   exit_event = exit_event or threading.Event()
   try:
     set_core_affinity([0, 1, 2, 3])

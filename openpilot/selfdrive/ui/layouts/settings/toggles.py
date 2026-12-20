@@ -1,4 +1,5 @@
 from openpilot.cereal import log
+from openpilot.sunnypilot.system.es_privacy import RECORDING_DEFAULTS, recording_settings
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
@@ -33,9 +34,9 @@ DESCRIPTIONS = {
     "without a turn signal activated while driving over 31 mph (50 km/h)."
   ),
   "AlwaysOnDM": tr_noop("Enable driver monitoring even when sunnypilot is not engaged."),
-  'RecordFront': tr_noop("Upload data from the driver facing camera and help improve the driver monitoring algorithm."),
+  'RecordFront': tr_noop("Save the full cabin view locally during drives. Driver and passengers may appear. Inform everyone before recording. Driver monitoring stays active either way."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
-  "RecordAudio": tr_noop("Record and store microphone audio while driving. The audio will be included in the dashcam video in comma connect."),
+  "RecordAudio": tr_noop("Save microphone audio locally during drives. Get permission from everyone first. Off by default."),
 }
 
 
@@ -43,6 +44,7 @@ class TogglesLayout(Widget):
   def __init__(self):
     super().__init__()
     self._params = Params()
+    self._recording = recording_settings()
 
     # param, title, desc, icon, needs_restart
     self._toggle_defs = {
@@ -71,13 +73,13 @@ class TogglesLayout(Widget):
         False,
       ),
       "RecordFront": (
-        lambda: tr("Record and Upload Driver Camera"),
+        lambda: tr("Record Cabin Video Locally"),
         DESCRIPTIONS["RecordFront"],
         "monitoring.png",
         True,
       ),
       "RecordAudio": (
-        lambda: tr("Record and Upload Microphone Audio"),
+        lambda: tr("Record Audio Locally"),
         DESCRIPTIONS["RecordAudio"],
         "microphone.png",
         True,
@@ -114,13 +116,13 @@ class TogglesLayout(Widget):
       toggle = toggle_item(
         title,
         desc,
-        self._params.get_bool(param),
+        self._store(param).get_bool(param),
         callback=lambda state, p=param: self._toggle_callback(state, p),
         icon=icon,
       )
 
       try:
-        locked = self._params.get_bool(param + "Lock")
+        locked = param not in RECORDING_DEFAULTS and self._params.get_bool(param + "Lock")
       except UnknownKeyName:
         locked = False
       toggle.action_item.set_enabled(not locked)
@@ -168,7 +170,7 @@ class TogglesLayout(Widget):
     # TODO: make a param control list item so we don't need to manage internal state as much here
     # refresh toggles from params to mirror external changes
     for param in self._toggle_defs:
-      self._toggles[param].action_item.set_state(self._params.get_bool(param))
+      self._toggles[param].action_item.set_state(self._store(param).get_bool(param))
 
     # these toggles need restart, block while engaged
     for toggle_def in self._toggle_defs:
@@ -178,8 +180,11 @@ class TogglesLayout(Widget):
   def _render(self, rect):
     self._scroller.render(rect)
 
+  def _store(self, param):
+    return self._recording if param in RECORDING_DEFAULTS else self._params
+
   def _toggle_callback(self, state: bool, param: str):
-    self._params.put_bool(param, state, block=True)
+    self._store(param).put_bool(param, state, block=True)
     if param == "IsMetric":
       self._update_toggles()
 

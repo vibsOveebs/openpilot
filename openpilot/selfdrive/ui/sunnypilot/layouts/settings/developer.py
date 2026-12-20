@@ -101,6 +101,6 @@ class DeveloperLayoutSP(DeveloperLayout):
     else:
       self.prebuilt_toggle.set_description(tr("Quickboot mode requires updates to be disabled.<br>Enable 'Disable Updates' in the Software panel first."))
 
-    self.enable_copyparty_toggle.set_visible(show_advanced)
+    self.enable_copyparty_toggle.set_visible(False)
     self.enable_github_runner_toggle.set_visible(show_advanced and not self._is_release_branch)
     self.error_log_btn.set_visible(not self._is_release_branch)

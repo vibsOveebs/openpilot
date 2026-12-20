@@ -1,4 +1,4 @@
-"""Read one completed road preview, only with fresh ignition-off telemetry."""
+"""Read one completed local clip, only with fresh ignition-off telemetry."""
 import os
 from pathlib import Path
 import re
@@ -28,7 +28,8 @@ def replay_allowed(state):
           len(pandas) > 0 and all(p.pandaType != "unknown" and not p.ignitionLine and not p.ignitionCan for p in pandas))
 
 
-def latest_clip(root):
+def latest_clip(root, cabin=False):
+  filename, max_mb = ("dcamera.hevc", 192) if cabin else ("qcamera.ts", 16)
   newest, result = ("", -1), None
   with os.scandir(root) as entries:
     for entry in entries:
@@ -39,9 +40,9 @@ def latest_clip(root):
       if key <= newest:
         continue
       path = Path(entry.path)
-      clip = path / "qcamera.ts"
+      clip = path / filename
       try:
-        if (not clip.is_symlink() and clip.is_file() and 0 < clip.stat().st_size <= 16 * 1024**2
+        if (not clip.is_symlink() and clip.is_file() and 0 < clip.stat().st_size <= max_mb * 1024**2
             and not any(p.name.endswith(".lock") for p in path.iterdir())):
           newest, result = key, clip
       except OSError:
@@ -50,18 +51,21 @@ def latest_clip(root):
 
 
 def decoder_args(clip):
+  source = ["-f", "hevc", "-r", "20"] if Path(clip).name == "dcamera.hevc" else ["-f", "mpegts"]
   return ["ffmpeg", "-nostdin", "-v", "error", "-threads", "1", "-filter_threads", "1",
-          "-protocol_whitelist", "file", "-f", "mpegts", "-i", str(clip), "-an", "-sn", "-dn",
+          "-protocol_whitelist", "file", *source, "-i", str(clip), "-an", "-sn", "-dn",
           "-t", "60", "-r", "10", "-s", f"{W}x{H}", "-pix_fmt", "rgb24", "-threads", "1", "-f", "rawvideo", "pipe:1"]
 
 
 class RoadReplay(Widget):
-  def __init__(self):
+  def __init__(self, cabin=False):
     super().__init__()
+    self.cabin = cabin
+    self.view = "cabin" if cabin else "road"
     self.process = self.texture = None
     self.frame = bytearray()
     self.last_frame = 0.0
-    self.message = "No completed road clip available"
+    self.message = f"No completed {self.view} clip available"
 
   def show_event(self):
     super().show_event()
@@ -69,12 +73,12 @@ class RoadReplay(Widget):
     if not replay_allowed(ui_state):
       return
     try:
-      clip = latest_clip(Paths.log_root())
+      clip = latest_clip(Paths.log_root(), self.cabin)
       if clip and replay_allowed(ui_state):
         self.process = subprocess.Popen(decoder_args(clip), stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                         stderr=subprocess.DEVNULL, bufsize=0)
         os.set_blocking(self.process.stdout.fileno(), False)
-        self.message = "Opening latest road clip"
+        self.message = f"Opening latest {self.view} clip"
     except OSError:
       self.stop()
 
@@ -124,7 +128,7 @@ class RoadReplay(Widget):
     rl.update_texture(self.texture, np.frombuffer(self.frame, dtype=np.uint8).reshape(H, W, 3))
     self.frame = bytearray()
     self.last_frame = now
-    self.message = "Recorded road video"
+    self.message = f"Recorded {self.view} video"
 
   def _render(self, rect):
     now = time.monotonic()

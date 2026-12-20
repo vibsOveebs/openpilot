@@ -80,6 +80,7 @@ function launch {
   # hardware specific init
   if [ -f /AGNOS ]; then
     agnos_init
+    export LOG_ROOT="/data/es3x-private/routes"
   fi
 
   # write tmux scrollback to a file

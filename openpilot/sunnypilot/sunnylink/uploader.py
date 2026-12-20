@@ -9,6 +9,7 @@ import traceback
 import datetime
 from collections.abc import Iterator
 
+from openpilot.sunnypilot.system.es_privacy import reject_sharing
 from openpilot.cereal import log
 import openpilot.cereal.messaging as messaging
 from openpilot.sunnypilot.sunnylink.api import SunnylinkApi
@@ -140,6 +141,7 @@ class Uploader:
     return None
 
   def do_upload(self, key: str, fn: str):
+    reject_sharing()
     url_resp = self.api.get(
       f"device/{self.dongle_id}/upload_url/",
       timeout=10,
@@ -236,6 +238,7 @@ class Uploader:
 
 
 def main(exit_event: threading.Event | None = None) -> None:
+  reject_sharing()
   if exit_event is None:
     exit_event = threading.Event()
 

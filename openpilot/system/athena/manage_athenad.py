@@ -3,6 +3,7 @@
 import time
 from multiprocessing import Process
 
+from openpilot.sunnypilot.system.es_privacy import reject_sharing
 from openpilot.common.params import Params
 from openpilot.system.manager.process import launcher
 from openpilot.common.swaglog import cloudlog
@@ -17,6 +18,7 @@ def main():
 
 
 def manage_athenad(dongle_id_param, pid_param, process_name, target):
+  reject_sharing()
   params = Params()
   dongle_id = params.get(dongle_id_param)
   build_metadata = get_build_metadata()

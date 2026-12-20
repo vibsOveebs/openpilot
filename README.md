@@ -6,7 +6,11 @@ This branch uses [sunnypilot staging 997f88c](https://github.com/sunnypilot/sunn
 
 [Feature list, default settings and video retention](ES_FEATURES.md)
 
-**New on the 3X** — Under **Settings → Device**, check storage and RAM or replay the last completed road preview with ignition off. New installations enable native BSM alerts, the steering arc, turn indicators, standstill timer, supported lead metrics, lead departure chime, Check Traffic reminder, road-edge warnings and speed limit warning. Camera Side Alert (Lab) is opt-in. Driving clips rotate automatically. There is no parking recorder. Existing choices are respected.
+**New on the 3X** — Under **Settings → Device**, check storage and RAM or replay completed road and cabin clips with ignition off. New installations enable native BSM alerts, the steering arc, turn indicators, standstill timer, supported lead metrics, lead departure chime, Check Traffic reminder, road-edge warnings and speed limit warning. Camera Side Alert (Lab) is opt-in. Driving clips rotate automatically. There is no parking recorder. This fork has separate local recording preferences. Cabin video starts on and microphone audio starts off. The onboarding choice and subsequent recording toggles are saved.
+
+[Private recordings, manual phone transfer and bend tests](ES_FEATURES.md#local-recordings-and-es-clips)
+
+**Lane crossing remains unresolved.** If the car drifts across a line, take over and stop using lane centering on those stretches. No recorded drive from this car was available. The simulated curve comparisons do not validate live steering.
 
 ### What to expect
 
@@ -25,7 +29,7 @@ This branch uses [sunnypilot staging 997f88c](https://github.com/sunnypilot/sunn
 2. The setup route does not require installing stock openpilot first. **Uninstall may erase all local data**, including video, settings and calibration. The DragonPilot 0.10.3 build reviewed requests a [system reset](https://github.com/dragonpilot/dragonpilot/blob/e3c05cbf5de5de08f7e90f13f43556bc141e09c8/system/hardware/tici/hardware.py) with a [destructive erase](https://github.com/dragonpilot/dragonpilot/blob/e3c05cbf5de5de08f7e90f13f43556bc141e09c8/system/ui/tici_reset.py). Only after the version and recovery checks, on that build the path is **Settings → Software → Uninstall**. Stop if the menu or warnings differ.
 3. **Target Branch** only lists branches of the current repository. In setup, connect Wi-Fi, choose **Custom Software**, review the warning and enter `installer.comma.ai/vibsoveebs/1.0-es3x`. This tracks the branch. Verify the revision before installation. Maintain uninterrupted power through downloads, OS updates and reboots.
 4. Complete onboarding. Before any driving evaluation, confirm branch, OS, vehicle recognition, driver monitoring, calibration status and absence of CAN, camera, steering, hardware or update errors. Stop on any mismatch. Bench and controlled closed-course checks with a qualified operator are still needed for engagement, override and disengagement.
-5. Stock setup at `openpilot.comma.ai` returned an ARM64 installer. It has not been tested as a recovery path on hardware. Contact [comma support](https://comma.ai/support) for recovery guidance. The [official factory recovery tool](https://flash.comma.ai/) is destructive.
+5. Stock setup at `openpilot.comma.ai` returned an ARM64 installer. It has not been tested as a recovery path on hardware. Contact [comma support](https://comma.ai/support) for recovery guidance. Follow the [official flash instructions](https://comma.ai/support/flash-your-comma) only if factory recovery is needed. Flashing erases the device and restores the factory setup path. It cannot promise a return to the old DragonPilot installation.
 
 ### Panoramic playback on a computer
 
@@ -35,7 +39,7 @@ Install Python 3 and FFmpeg with v360 and libx264. Copy a single, matched segmen
 python es_tools/export360.py "path/to/segment" "panorama.mp4"
 ```
 
-Use equirectangular mode in a compatible player. This local exporter assumes 20 fps, aligns first frames and stops with the shorter stream. It estimates lens geometry and cannot recover missing views, dropped frames or occluded areas. It produces an approximate wide-road and cabin panorama for review only. No live surround view. The tool does not upload files or enable cabin recording. **Record and Upload Driver Camera** can expose private cabin footage to uploads. Respect passenger privacy and keep recordings private.
+Use equirectangular mode in a compatible player. This local exporter assumes 20 fps, aligns first frames and stops with the shorter stream. It estimates lens geometry and cannot recover missing views, dropped frames or occluded areas. It produces an approximate wide-road and cabin panorama for review only. No live surround view. The tool does not upload files or enable cabin recording. Respect passenger privacy and keep recordings private.
 
 ### Test record
 
@@ -44,6 +48,7 @@ Use equirectangular mode in a compatible player. This local exporter assumes 20 
 * Mocked HUD draw calls and simulated safety status. Verified the seven AGNOS images against the pinned manifest. Verified the installer response for device type `tizi`. Synthetic two-color HEVC inputs produced a 1920 × 960, 20 fps panorama with the road centered.
 * An additional ARM64 run covered 47 tests including the five ES tests, temporary test folders for each deletion and simulated upload case, road-edge logic, first-run preferences, local replay and resource guards. An isolated Linux test using 200,000 synthetic paths capped the metadata cache at 8,192 entries. The ARM64 decoder processed a short synthetic H.264 preview three times. Graphics calls were mocked.
 * The subsequent ARM64 run covered 58 cases, including the earlier 47. Checks included onroad logger and encoder start and stop conditions, mock side camera responses, repeated detections, stale timestamps, health gates, road-edge filtering and the stopped-traffic chime. The actual ONNX classifier ran on blank synthetic window crops at both supported input resolutions. No real detection accuracy, latency or power measurements are available.
+* The privacy suite includes native parameter checks, stale locks, local playback, simulated upload rejection and manual selection. The ARM64 logger wrote byte-identical synthetic road and cabin streams with recording on, then only road streams with cabin recording off. A separate desktop TLS loopback used synthetic clips matching the native encoder without B-frames. A synthetic source with reordered frames produced timing warnings. Real 3X-to-Pixel transfers, Android Auto coexistence and thermal load remain unverified.
 * No full device boot, firmware flashing, real sensors, physical buttons, driver monitoring, steering rack, live display, real recordings or road tests. These checks cannot guarantee installation success or driving safety.
 
 ### Feature references
@@ -79,12 +84,9 @@ Pull requests should be against the most current `master` branch.
 
 ## 📊 User Data
 
-By default, sunnypilot uploads the driving data to comma servers. You can also access your data through [comma connect](https://connect.comma.ai/).
+The ES 3X branch stores routes locally. Cloud uploaders, remote commands, streaming, remote backup and network file sharing are disabled. A user can explicitly send one selected silent video to ES Clips while parked. See the [privacy guide](ES_FEATURES.md#local-recordings-and-es-clips) for limits. Registration, updates, online features and model downloads may still contact external services.
 
-sunnypilot is open source software. The user is free to disable data collection if they wish to do so.
-
-sunnypilot logs the road-facing camera, CAN, GPS, IMU, magnetometer, thermal sensors, crashes, and operating system logs.
-The driver-facing camera and microphone are only logged if you explicitly opt-in in settings.
+Local logs can contain road and cabin video, location, vehicle data, sensor data, system logs and crashes. Microphone recording is optional. The upstream terms below still apply to services you use.
 
 By using this software, you understand that use of this software or its related services will generate certain types of user data, which may be logged and stored at the sole discretion of comma. By accepting this agreement, you grant an irrevocable, perpetual, worldwide right to comma for the use of this data.
 

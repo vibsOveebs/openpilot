@@ -392,10 +392,10 @@ class TrainingGuide(Widget):
                        loader)
     welcome.add_control(GuideButton(tr_noop("Begin Training"), nxt, rl.WHITE), BEGIN_RECT)
 
-    dm_record = PhotoStep("driver", tr_noop("Improve Driver Monitoring"), (
+    dm_record = PhotoStep("driver", tr_noop("Local Cabin Recording"), (
       (
-        tr_noop("Help improve driver monitoring by including your driving data in the training data set."),
-        tr_noop("Your preference can be changed at any time in Settings. Would you like to share your data?"),
+        tr_noop("Road video stays on this device. Cabin video can include you and your passengers. Tell everyone before recording."),
+        tr_noop("Save cabin video during drives? You can change this under Settings → Toggles. Driver monitoring stays active."),
       ),
     ), None, "driver_cam", TEAL, loader)
     dm_record.add_control(GuideButton(tr_noop("No"), lambda: self._record_front(False), _shade(TEAL[0], -0.55), rl.WHITE), DM_NO_RECT)
@@ -533,7 +533,8 @@ class TrainingGuide(Widget):
     self._step = 0
 
   def _record_front(self, record: bool):
-    ui_state.params.put_bool("RecordFront", record, block=True)
+    from openpilot.sunnypilot.system.es_privacy import recording_settings
+    recording_settings().put_bool("RecordFront", record, block=True)
     self._next()
 
   def _render(self, rect: rl.Rectangle):

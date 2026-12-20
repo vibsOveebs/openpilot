@@ -9,6 +9,7 @@ from openpilot.selfdrive.ui.onroad.cabin_camera_dialog import CabinCameraDialog
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.es_resources import resource_status
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.es_replay import RoadReplay, replay_allowed
+from openpilot.selfdrive.ui.sunnypilot.layouts.settings.es_send import SendClip
 from openpilot.common.hardware import HARDWARE
 from openpilot.system.ui.lib.application import gui_app
 from openpilot.system.ui.lib.multilang import tr
@@ -96,12 +97,8 @@ class DeviceLayoutSP(DeviceLayout):
     )
     self._reg_and_training.action_item.right_button.set_button_style(ButtonStyle.NORMAL)
 
-    self._onroad_uploads_and_reset_settings = dual_button_item_sp(
-      left_text=lambda: tr("Onroad Uploads"),
-      left_callback=lambda: ui_state.params.put_bool("OnroadUploads", not ui_state.params.get_bool("OnroadUploads")),
-      right_text=lambda: tr("Reset Settings"),
-      right_callback=self._reset_settings
-    )
+    self._reset_settings_btn = button_item_sp(lambda: tr("Reset Settings"), lambda: tr("RESET"),
+                                              callback=self._reset_settings, enabled=ui_state.is_offroad)
 
     self._power_buttons = dual_button_item_sp(
       left_text=lambda: tr("Reboot"),
@@ -112,10 +109,19 @@ class DeviceLayoutSP(DeviceLayout):
 
     items = [
       button_item_sp(lambda: tr("Driving recordings"), lambda: tr("REPLAY"),
-                     lambda: tr("Road and wide road video record automatically during drives. Replay shows the latest "
-                                "completed road preview with ignition off. Cabin video and microphone uploads have separate "
-                                "switches in Toggles. No parking recorder."),
+                     lambda: tr("Road and wide road video stay on this device. Replay the latest completed road preview "
+                                "with ignition off. No parking recorder."),
                      callback=lambda: gui_app.push_widget(RoadReplay()), enabled=lambda: replay_allowed(ui_state)),
+      LineSeparator(),
+      button_item_sp(lambda: tr("Cabin recordings"), lambda: tr("REPLAY"),
+                     lambda: tr("Replay the latest completed cabin clip without sound. The full view may include the "
+                                "driver and passengers. Change recording under Toggles. No automatic uploads."),
+                     callback=lambda: gui_app.push_widget(RoadReplay(cabin=True)), enabled=lambda: replay_allowed(ui_state)),
+      LineSeparator(),
+      button_item_sp(lambda: tr("Send one clip to phone"), lambda: tr("CHOOSE"),
+                     lambda: tr("Park, switch off ignition and wait for Android Auto to disconnect. Connect the 3X to "
+                                "your phone hotspot. Confirm the code on both devices. No automatic transfers."),
+                     callback=lambda: gui_app.push_widget(SendClip()), enabled=lambda: replay_allowed(ui_state)),
       LineSeparator(),
       text_item(lambda: tr("Storage and memory"), lambda: resource_status(ui_state.sm),
                 lambda: tr("Old recordings are recycled below 10% free space or 5 GiB. Active segments are skipped. "
@@ -137,7 +143,7 @@ class DeviceLayoutSP(DeviceLayout):
       LineSeparator(height=10),
       self._quiet_mode_and_dcam,
       self._reg_and_training,
-      self._onroad_uploads_and_reset_settings,
+      self._reset_settings_btn,
       Spacer(10),
       LineSeparator(height=10),
       self._power_buttons,
@@ -221,13 +227,7 @@ class DeviceLayoutSP(DeviceLayout):
     # Quiet Mode button
     self._quiet_mode_and_dcam.action_item.left_button.set_button_style(ButtonStyle.PRIMARY if ui_state.params.get_bool("QuietMode") else ButtonStyle.NORMAL)
 
-    # Onroad Uploads
-    self._onroad_uploads_and_reset_settings.action_item.left_button.set_button_style(
-      ButtonStyle.PRIMARY if ui_state.params.get_bool("OnroadUploads") else ButtonStyle.NORMAL
-    )
-
     # Offroad only buttons
     self._quiet_mode_and_dcam.action_item.right_button.set_enabled(ui_state.is_offroad())
     self._reg_and_training.action_item.left_button.set_enabled(ui_state.is_offroad())
     self._reg_and_training.action_item.right_button.set_enabled(ui_state.is_offroad())
-    self._onroad_uploads_and_reset_settings.action_item.right_button.set_enabled(ui_state.is_offroad())

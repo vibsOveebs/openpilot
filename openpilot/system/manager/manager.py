@@ -20,11 +20,15 @@ from openpilot.common.swaglog import cloudlog, add_file_handler
 from openpilot.common.version import get_build_metadata
 from openpilot.common.hardware.hw import Paths
 
+from openpilot.sunnypilot.system import es_privacy
 from openpilot.sunnypilot.system.params_migration import run_migration
 from openpilot.sunnypilot.system.es3x_defaults import apply_display_defaults
 
 
 def manager_init() -> None:
+  if not PC:
+    es_privacy.prepare_storage()
+    es_privacy.recover_locks(es_privacy.PRIVATE / "routes")
   save_bootlog()
 
   build_metadata = get_build_metadata()
@@ -47,11 +51,9 @@ def manager_init() -> None:
     if not os.path.exists(prebuilt_path):
       open(prebuilt_path, 'x').close()
 
-  if params.get_bool("RecordFrontLock"):
-    params.put_bool("RecordFront", True, block=True)
-
   if not PC:
     run_migration(params)
+    es_privacy.initialize_recording(params, es_privacy.recording_settings())
   if params.get_bool("AlwaysOnDMLock"):
     params.put_bool("AlwaysOnDM", True, block=True)
 
@@ -158,6 +160,8 @@ def manager_thread() -> None:
 
     # update offroad state for services that don't subscribe to deviceState
     if started != started_prev:
+      if not PC:
+        es_privacy.configure_logger(params, es_privacy.recording_settings(), started)
       params.put_bool("IsOffroad", not started, block=True)
 
     started_prev = started
@@ -210,6 +214,8 @@ def main() -> None:
     cloudlog.exception("crash")
   finally:
     manager_cleanup()
+    if not PC:
+      es_privacy.configure_logger(Params(), es_privacy.recording_settings(), False)
 
   params = Params()
   if params.get_bool("DoUninstall"):

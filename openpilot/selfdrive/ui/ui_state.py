@@ -113,6 +113,7 @@ class UIState(UIStateSP):
     self.chestnut_state = ChestnutState.DISCONNECTED
     self.started: bool = False
     self.ignition: bool = False
+    self.recording_cabin: bool = False
     self.recording_audio: bool = False
     self.panda_type: log.PandaState.PandaType = log.PandaState.PandaType.unknown
     self.personality: log.LongitudinalPersonality = log.LongitudinalPersonality.standard
@@ -266,6 +267,7 @@ class UIState(UIStateSP):
       else:
         self.has_longitudinal_control = self.CP.openpilotLongitudinalControl
 
+    self.recording_cabin = self.started and self.params.get_bool("RecordFront")
     self.recording_audio = self.params.get_bool("RecordAudio") and self.started
     self.is_metric = self.params.get_bool("IsMetric")
     self.initial_cruise_speed = self.params.get("InitialCruiseSpeedKph", return_default=True)

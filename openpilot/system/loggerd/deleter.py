@@ -117,12 +117,9 @@ def deleter_step(*, allow_external: bool = True) -> tuple[bool, str | None]:
 
 
 def deleter_thread(exit_event: threading.Event):
-  # If a removable drive is unavailable or cannot make progress, let the
-  # internal ring recycle on the next pass instead of endlessly retrying a copy.
-  allow_external = True
+  # Never export the private ring to mounted storage.
   while not exit_event.is_set():
-    low, removed = deleter_step(allow_external=allow_external)
-    allow_external = not low or removed is not None
+    low, removed = deleter_step(allow_external=False)
     exit_event.wait((0.1 if removed else 1.0) if low else 30)
 
 

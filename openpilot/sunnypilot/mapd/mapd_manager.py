@@ -133,13 +133,9 @@ def main_thread():
   rk = Ratekeeper(1, print_delay_threshold=None)
   live_map_sp = OsmMapData()
 
-  # Create folder needed for OSM
-  try:
-    os.mkdir(Paths.mapd_root())
-  except FileExistsError:
-    pass
-  except PermissionError:
-    cloudlog.exception(f"mapd: failed to make {Paths.mapd_root()}")
+  # Private routes live outside /data/media/0, so bootlog no longer creates
+  # the parent directories on a clean install. Leave real storage errors visible.
+  os.makedirs(Paths.mapd_root(), exist_ok=True)
 
   while True:
     show_alert = bool(get_files_for_cleanup() and params.get_bool("OsmLocal"))

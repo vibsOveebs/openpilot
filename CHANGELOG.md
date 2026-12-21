@@ -1,3 +1,7 @@
+ES 3X • 1.0-es3x • Driver-selected cruise speed
+* On the Lexus ES TSS2, detected speed limits are advisory only. Saved Assist settings switch to Warning.
+* Check your set speed before engaging or resuming cruise. The car can still slow for traffic, curves and stops.
+
 ES 3X • 1.0-es3x • Map startup and recovery
 * Creates map storage on a fresh installation with private recording.
 * Ignores damaged GPS and speed limit cache entries. Valid data resumes automatically.

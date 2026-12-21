@@ -12,6 +12,7 @@ from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.speed
 from openpilot.selfdrive.ui.ui_state import ui_state
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Mode as SpeedLimitMode
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import OffsetType as SpeedLimitOffsetType
+from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.helpers import advisory_limits_only
 from openpilot.system.ui.lib.multilang import tr
 from openpilot.system.ui.sunnypilot.widgets import get_highlighted_description
 from openpilot.system.ui.sunnypilot.widgets.list_view import multiple_button_item_sp, option_item_sp, simple_button_item_sp, LineSeparatorSP
@@ -103,6 +104,10 @@ class SpeedLimitSettingsLayout(Widget):
 
   @staticmethod
   def _get_mode_description():
+    if ui_state.CP is not None and advisory_limits_only(ui_state.CP):
+      modes = get_highlighted_description(ui_state.params, "SpeedLimitMode", SPEED_LIMIT_MODE_DESCRIPTIONS[:3])
+      return modes + "<br>" + tr("On this Lexus ES, detected limits never set cruise speed. Your set speed is the maximum. "
+                                 "The car can still slow for traffic, curves and stops.")
     return get_highlighted_description(ui_state.params, "SpeedLimitMode", SPEED_LIMIT_MODE_DESCRIPTIONS)
 
   @staticmethod
@@ -136,7 +141,7 @@ class SpeedLimitSettingsLayout(Widget):
           - is not always disallwed
       """
       sla_disallow_in_release = brand == "tesla" and ui_state.is_sp_release
-      sla_always_disallow = brand == "rivian"
+      sla_always_disallow = brand == "rivian" or advisory_limits_only(ui_state.CP)
       sla_available = (has_long or has_icbm) and not sla_disallow_in_release and not sla_always_disallow
 
       if not sla_available and speed_limit_mode_param == int(SpeedLimitMode.assist):

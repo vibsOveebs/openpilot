@@ -61,8 +61,7 @@ class SpeedLimitAssist:
     self.long_engaged_timer = 0
     self.pre_active_timer = 0
     self.is_metric = self.params.get_bool("IsMetric")
-    set_speed_limit_assist_availability(self.CP, self.CP_SP, self.params)
-    self.enabled = self.params.get("SpeedLimitMode", return_default=True) == Mode.assist
+    self.enabled = self._assist_enabled()
     self.long_enabled = False
     self.long_enabled_prev = False
     self.is_enabled = False
@@ -140,11 +139,15 @@ class SpeedLimitAssist:
   def get_a_target_from_control(self) -> float:
     return self.a_ego
 
+  def _assist_enabled(self) -> bool:
+    # A restored preference must not override vehicle availability, even during a concurrent write.
+    allowed = set_speed_limit_assist_availability(self.CP, self.CP_SP, self.params)
+    return allowed and self.params.get("SpeedLimitMode", return_default=True) == Mode.assist
+
   def update_params(self) -> None:
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
       self.is_metric = self.params.get_bool("IsMetric")
-      set_speed_limit_assist_availability(self.CP, self.CP_SP, self.params)
-      self.enabled = self.params.get("SpeedLimitMode", return_default=True) == Mode.assist
+      self.enabled = self._assist_enabled()
 
   def update_buttons(self, release_toggle: int) -> None:
     released = self._release_toggle_prev ^ release_toggle

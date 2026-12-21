@@ -23,13 +23,18 @@ def compare_cluster_target(v_cruise_cluster: float, target_set_speed: float, is_
   return req_plus, req_minus
 
 
+def advisory_limits_only(CP: car.CarParams) -> bool:
+  # This ES build keeps the driver's cruise setting independent of sign and map estimates.
+  return CP.carFingerprint == "LEXUS_ES_TSS2"
+
+
 def set_speed_limit_assist_availability(CP: car.CarParams, CP_SP: custom.CarParamsSP, params: Params | None = None) -> bool:
   if params is None:
     params = Params()
 
   is_release = params.get_bool("IsReleaseSpBranch")
   disallow_in_release = CP.brand == "tesla" and is_release
-  always_disallow = CP.brand == "rivian"
+  always_disallow = CP.brand == "rivian" or advisory_limits_only(CP)
   allowed = True
 
   if disallow_in_release or always_disallow:

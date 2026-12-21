@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'">
+<title>Traditional ACC · ES cruise simulator</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#0b141e;color:#eef4fc;font:16px/1.52 system-ui,sans-serif}main{max-width:920px;margin:auto;padding:30px 20px}header,.row,.legend{display:flex;align-items:center;gap:14px;justify-content:space-between}header{flex-wrap:wrap}header small,b,.cap{font:600 12px/1.4 ui-monospace,monospace;letter-spacing:.09em;text-transform:uppercase}header small{color:#7ce0ca}header b{color:#ffcc92;padding:6px 10px;background:#372e24;border-radius:6px}h1{font-size:clamp(25px,4vw,36px);line-height:1.16;letter-spacing:-.035em;margin:21px 0 10px}p{margin:6px 0;color:#b6c7d8}.panel{padding:24px;margin:22px 0;background:#132231;border:1px solid #304558;border-radius:18px}button,select{font:inherit;cursor:pointer;color:inherit;background:#21364a;border:1px solid #486379;border-radius:10px;padding:10px 14px}select{max-width:100%}button{display:flex;align-items:center;gap:14px;font-weight:600}button i{display:inline-block;width:44px;border-radius:20px;padding:3px;background:#5a7187}i:after{content:'';display:block;background:white;width:19px;height:19px;border-radius:50%}button[aria-checked=true] i{background:#24a897}button[aria-checked=true] i:after{margin-left:auto}button[aria-checked=true]{border-color:#5fe3c9}button:focus-visible,select:focus-visible{outline:3px solid #8fccff}hr{border:none;border-top:1px solid #304558;margin:20px 0}.numbers{display:grid;grid-template-columns:1fr 1fr 1fr;gap:14px}.cap{color:#a2b8ce}strong{font-size:clamp(24px,4vw,38px);font-weight:620;letter-spacing:-.04em;font-variant-numeric:tabular-nums}strong small{font-size:13px;letter-spacing:normal;color:#acbfd1}#end{color:#6de0c7}svg{width:100%;display:block;margin:15px 0 0}text{fill:#a7bdd0;font:14px system-ui}.legend{justify-content:flex-start;flex-wrap:wrap;color:#b6c9dc;font-size:14px}.legend span:before{content:'';display:inline-block;vertical-align:middle;width:24px;border-top:3px solid #6de0c7;margin-right:7px}.legend span+span:before{border-top:2px dashed #96a6c4}.note{padding:14px 16px;background:#0e1a26;border-radius:10px;margin:18px 0 0;font-size:15px;color:#dce8f6}.fine{font-size:14px}summary{cursor:pointer}#safety{color:#ffcb91;margin-top:10px}#mode{color:#75e3c8;font-size:15px} @media(max-width:650px){.row{align-items:stretch;flex-direction:column}button{justify-content:space-between}.panel{padding:15px}.cap{font-size:10px}main{padding:20px 12px}text{font-size:20px}strong small{display:block}.legend{gap:6px 14px}}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums;text-align:right;margin-top:18px}th,td{border-bottom:1px solid #314251;padding:10px}th{font-size:13px;color:#b6c9dc}td:first-child,th:first-child{text-align:left}td:last-child{color:#6de0c7}h2{margin:0;font-size:20px} @media(max-width:650px){th,td{padding:9px 2px;font-size:13px}.numbers strong small{display:block}}
+</style>
+<main>
+<header><small>ES 250 &nbsp; / &nbsp; offline simulation</small><b>Vehicle update blocked</b></header>
+<h1>Return to set speed</h1>
+<p>Switch between the 1.0 review build and a Traditional ACC prototype. This replay uses scripted highway clearance.</p>
+<section class="panel">
+<div class="row"><button role="switch" aria-checked="true" id="toggle" aria-label="Traditional ACC"><i aria-hidden="true"></i>Traditional ACC <span id="flag">On</span></button>
+<select aria-label="Driving scenario" id="case"><option value="traffic">Slower traffic clears</option><option value="release">Model requests acceleration</option><option value="bend">Curve ahead</option><option value="caution">Model requests slowing</option><option value="cutin">Vehicle cuts in</option><option value="interrupt">Recovery interrupted</option><option value="unknown">Clearance unknown</option></select></div>
+<hr>
+<div class="numbers" aria-live="polite"><div><div class="cap">Set speed</div><strong>80 <small>mph</small></strong></div><div><div class="cap" id="mark"></div><strong id="during"></strong></div><div><div class="cap">After 22 s</div><strong id="end"></strong></div></div>
+<svg id="plot" viewBox="0 0 760 263" role="img" aria-label="Selected and comparison speed versus elapsed seconds"></svg>
+<div class="legend"><span id="mode"></span><span id="other"></span></div>
+<p id="desc" class="note"></p><p id="safety" class="fine"></p>
+</section>
+<section class="panel">
+<h2>When traffic stays ahead</h2>
+<p class="fine">Both modes use the 1.0 planner while following. These separate 40-second runs start at the selected speed. All speeds are in mph.</p>
+<table aria-label="Steady lead results"><thead><tr><th>Set</th><th>Lead</th><th>Start gap</th><th>Lowest</th><th>At 40 s</th></tr></thead><tbody id="leads"></tbody></table>
+<p class="fine">Starting closer can require a larger temporary slowdown to restore the following distance.</p>
+</section>
+<details><summary>How to interpret this simulation</summary><p>Off shows 1.0 with the local deceleration correction. On shows two planners sharing one simulated vehicle. During scripted clear intervals the test uses DragonPilot 0.10.3. At all other times it uses 1.0. The shaded area marks the main event. Both planners use Standard personality and a simple speed integrator at 20 Hz.</p><p>The script supplies the clear intervals in advance. Recognizing them on a real highway remains unverified. These runs do not test perception, actuators, emergency braking, steering or driver monitoring. This file has no connection to a car, network or updater.</p></details>
+</main>
+<script>
+const data=__TRACES__;
+const lookup=id=>document.getElementById(id);
+const steady=__STEADY__;
+for(const v of steady){
+ const row=lookup('leads').insertRow();
+ for(const cell of [v.target,v.lead,v.start_m+' m',v.lowest.toFixed(1),v.last.toFixed(1)])row.insertCell().textContent=cell;
+}
+const names=['1.0 review','Traditional ACC prototype'];
+const cases={
+ traffic:[0,6,'Lead vehicle','A 70 mph car starts 65 m ahead and leaves the lane at 6 s. The scripted model then predicts steady speed.'],
+ release:[0,6,'Lead vehicle','Same traffic as the first case. Here the model requests acceleration after the car ahead leaves.'],
+ bend:[0,6,'Bend ahead','The model predicts a bend ahead for six seconds. The steering wheel is still straight.'],
+ caution:[4,9,'Slowdown','No radar lead. The model asks to slow down between 4 and 9 s. This checks whether the selected planner honors that request.'],
+ cutin:[4,12,'Vehicle ahead','A slower vehicle enters the lane at 4 s and leaves at 12 s. The model then predicts steady speed.'],
+ interrupt:[9,11,'Slowdown','Traffic clears at 6 s. The script withdraws clearance at 9 s for a two-second slowdown. The next clear interval begins at 12 s.'],
+ unknown:[0,6,'Lead vehicle','The same car leaves at 6 s, but the script never confirms clearance. Both modes must follow the same 1.0 profile.']
+};
+const fmt=n=>n.toFixed(1)+' <small>mph</small>';
+function render(){
+ const on=Number(lookup('toggle').getAttribute('aria-checked')==='true');
+ const key=lookup('case').value, [a,b,label,note]=cases[key];
+ const [primary,other]=[data[on][key],data[1-on][key]];
+ lookup('flag').textContent=on?'On':'Off'; lookup('mark').textContent='At '+b+' s';
+ lookup('during').innerHTML=fmt(primary[b*20]); lookup('end').innerHTML=fmt(primary.at(-1));
+ lookup('mode').textContent=names[on]; lookup('other').textContent=names[1-on];
+ lookup('desc').textContent=note;
+ const x=t=>48+688*t/22, lo=Math.floor((Math.min(...primary,...other)-1)/5)*5;
+ const y=v=>218-177*(v-lo)/(82-lo);
+ const path=arr=>arr.map((v,i)=>x(i/20).toFixed(2)+','+y(v).toFixed(2)).join(' ');
+ let plot='<rect x="'+x(a)+'" y="30" width="'+(x(b)-x(a))+'" height="188" fill="#24384b"/><text x="'+(x(a)+6)+'" y="21">'+label+'</text>';
+ for(let v=lo;v<=80;v+=5)plot+='<path d="M48 '+y(v)+' H736" stroke="#385268"/><text x="37" text-anchor="end" y="'+(y(v)+5)+'">'+v+'</text>';
+ for(const t of [0,4,8,12,16,20,22])plot+='<text x="'+x(t)+'" text-anchor="middle" y="248">'+t+'s</text>';
+ plot+='<polyline fill="none" stroke="#96a6c4" stroke-dasharray="8 5" stroke-width="3" points="'+path(other)+'"/><polyline fill="none" stroke="#6de0c7" stroke-width="4" points="'+path(primary)+'"/><circle fill="#6de0c7" cx="736" cy="'+y(primary.at(-1))+'" r="6"/>';
+ lookup('plot').innerHTML=plot;
+ const ref=data[2][key];
+ lookup('safety').textContent='For comparison, original DragonPilot alone went from '+ref[a*20].toFixed(1)+' to '+ref[b*20].toFixed(1)+' mph during the shaded interval.';
+}
+lookup('toggle').onclick=()=>{const b=lookup('toggle'); b.setAttribute('aria-checked',String(b.getAttribute('aria-checked')!=='true'));render()};
+lookup('case').onchange=render;render()
+</script></html>

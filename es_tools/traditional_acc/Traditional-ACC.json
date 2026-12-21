@@ -1,0 +1,98 @@
+{
+  "review": {
+    "slows_for_lead": true,
+    "matches_base_through_lead": true,
+    "returns_after_lead_with_steady_prediction": false,
+    "returns_after_lead_with_positive_prediction": true,
+    "slows_for_cut_in": true,
+    "matches_base_during_cut_in": true,
+    "matches_base_during_bend": true,
+    "recovers_after_bend": false,
+    "honors_slowdown_without_lead": true,
+    "slows_when_interrupted": true,
+    "back_to_target_after_interrupt": false,
+    "no_clearance_matches_base": true,
+    "smooth_recovery_handoff": true,
+    "within_set_speed_tolerance": true
+  },
+  "paired": {
+    "slows_for_lead": true,
+    "matches_base_through_lead": true,
+    "returns_after_lead_with_steady_prediction": true,
+    "returns_after_lead_with_positive_prediction": true,
+    "slows_for_cut_in": true,
+    "matches_base_during_cut_in": true,
+    "matches_base_during_bend": true,
+    "recovers_after_bend": true,
+    "honors_slowdown_without_lead": true,
+    "slows_when_interrupted": true,
+    "back_to_target_after_interrupt": true,
+    "no_clearance_matches_base": true,
+    "smooth_recovery_handoff": true,
+    "within_set_speed_tolerance": true,
+    "matches_lead_last_five_seconds": true
+  },
+  "legacy": {
+    "slows_for_lead": true,
+    "matches_base_through_lead": false,
+    "returns_after_lead_with_steady_prediction": true,
+    "returns_after_lead_with_positive_prediction": true,
+    "slows_for_cut_in": true,
+    "matches_base_during_cut_in": false,
+    "matches_base_during_bend": false,
+    "recovers_after_bend": true,
+    "honors_slowdown_without_lead": false,
+    "slows_when_interrupted": false,
+    "back_to_target_after_interrupt": true,
+    "no_clearance_matches_base": false,
+    "smooth_recovery_handoff": true,
+    "within_set_speed_tolerance": true
+  },
+  "following": [
+    {
+      "target": 80.0,
+      "lead": 78.0,
+      "start_m": 65.0,
+      "lowest": 78.073,
+      "last": 78.073,
+      "last5_error": 0.1,
+      "final_gap": 57.05,
+      "reference_m": 56.56,
+      "minimum_gap": 57.05
+    },
+    {
+      "target": 80.0,
+      "lead": 78.0,
+      "start_m": 45.0,
+      "lowest": 76.558,
+      "last": 77.802,
+      "last5_error": 0.275,
+      "final_gap": 55.21,
+      "reference_m": 56.56,
+      "minimum_gap": 43.37
+    },
+    {
+      "target": 83.0,
+      "lead": 79.0,
+      "start_m": 65.0,
+      "lowest": 79.02,
+      "last": 79.02,
+      "last5_error": 0.028,
+      "final_gap": 57.35,
+      "reference_m": 57.21,
+      "minimum_gap": 57.35
+    },
+    {
+      "target": 83.0,
+      "lead": 79.0,
+      "start_m": 45.0,
+      "lowest": 77.246,
+      "last": 78.746,
+      "last5_error": 0.351,
+      "final_gap": 55.46,
+      "reference_m": 57.21,
+      "minimum_gap": 41.15
+    }
+  ],
+  "vehicle_release": "blocked - clearance scripted, no sensor or hardware validation"
+}

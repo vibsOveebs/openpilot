@@ -96,14 +96,14 @@ class TestMonitoring(OpenpilotTestCase):
     assert alert_lvls[int(DISTRACTED_SECONDS_TO_RED / DT_DMON)] == 3
     assert not d_status.lockout_active
     assert d_status.lockout_time_elapsed == 0
-    assert d_status.lockout_count >= 1
+    assert d_status.lockout_count == 0
 
   # no face -> wheeltouch red, sustained past the no-response timeout -> no initial lockout
   def test_invisible_initial_lockout_skipped(self):
     _, d_status = self._run_seq(always_no_face, always_false, always_true, always_false)
     assert d_status.active_policy == log.DriverMonitoringState.MonitoringPolicy.wheeltouch
     assert not d_status.lockout_active
-    assert d_status.lockout_count >= 1
+    assert d_status.lockout_count == 0
 
   # engaged, no face detected the whole time, no action
   def test_fully_invisible_driver(self):

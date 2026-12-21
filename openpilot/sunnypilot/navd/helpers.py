@@ -106,6 +106,12 @@ def distance_along_geometry(geometry: list[Coordinate], pos: Coordinate) -> floa
   return total_distance_closest
 
 
+def valid_coordinates(latitude: Any, longitude: Any) -> bool:
+  # JSON may contain null, booleans, non-finite numbers or arbitrarily large integers.
+  return (type(latitude) in (int, float) and -90 <= latitude <= 90 and
+          type(longitude) in (int, float) and -180 <= longitude <= 180)
+
+
 def coordinate_from_param(param: str, params: Params | None = None) -> Coordinate | None:
   if params is None:
     params = Params()
@@ -114,8 +120,11 @@ def coordinate_from_param(param: str, params: Params | None = None) -> Coordinat
   if json_str is None:
     return None
 
-  pos = json.loads(json_str)
-  if 'latitude' not in pos or 'longitude' not in pos:
+  try:
+    pos = json.loads(json_str)
+  except (TypeError, ValueError, RecursionError):
+    return None
+  if not isinstance(pos, dict) or not valid_coordinates(pos.get('latitude'), pos.get('longitude')):
     return None
 
   return Coordinate(pos['latitude'], pos['longitude'])

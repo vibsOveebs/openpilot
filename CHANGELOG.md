@@ -1,3 +1,8 @@
+ES 3X • 1.0-es3x • Map startup and recovery
+* Creates map storage on a fresh installation with private recording.
+* Ignores damaged GPS and speed limit cache entries. Valid data resumes automatically.
+* Keeps process failure alerts and steering limits unchanged.
+
 sunnypilot Version 2026.002.000 (2026-06-28)
 ========================
 * What's Changed (sunnypilot/sunnypilot)

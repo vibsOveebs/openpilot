@@ -33,7 +33,9 @@ class AccelBoost:
     # m/s the plan's average speed over the next 10 s (distance / time) runs ahead of the current speed
     plan_ahead = pos.x[-1] / pos.t[-1] - max(sm['carState'].vEgo, 1.0) if len(pos.x) else PLAN_GATE[0]
     self.plan_ahead_filter.update(plan_ahead)
-    gate = np.interp(self.plan_ahead_filter.x, PLAN_GATE, [0.0, 1.0]) if curve_offset == 0.0 else 0.0  # clear road ahead, none while slowing for a curve
+    # a positive filtered forecast can outlast a change in the current action: drop the bias on the first frame of a slowdown request
+    slowing = output_a_target_e2e < 0.0 or curve_offset != 0.0 or sm['modelV2'].action.shouldStop
+    gate = 0.0 if slowing else np.interp(self.plan_ahead_filter.x, PLAN_GATE, [0.0, 1.0])
     self.bias_filter.x = min(self.bias_filter.x, bias * gate)  # drop at once when a slowdown shows up in the plan
     self.bias_filter.update(bias * gate)  # come back slowly once it clears
 

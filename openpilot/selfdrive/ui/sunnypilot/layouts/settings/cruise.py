@@ -8,6 +8,7 @@ from enum import IntEnum
 
 from openpilot.selfdrive.ui.sunnypilot.layouts.settings.cruise_sub_layouts.speed_limit_settings import SpeedLimitSettingsLayout
 from openpilot.selfdrive.ui.ui_state import ui_state
+from openpilot.sunnypilot.system.es_cruise import set_set_speed_priority, set_speed_priority_enabled
 from openpilot.system.ui.lib.multilang import tr, tr_noop
 from openpilot.system.ui.sunnypilot.widgets.list_view import toggle_item_sp, option_item_sp, simple_button_item_sp
 from openpilot.system.ui.widgets import Widget
@@ -30,6 +31,12 @@ ACC_NOLONG_DESCRIPTION = tr_noop("This feature can only be used with sunnypilot 
 ACC_PCMCRUISE_DISABLED_DESCRIPTION = tr_noop("This feature is not supported on this platform due to vehicle limitations.")
 ONROAD_ONLY_DESCRIPTION = tr_noop("Start the vehicle to check vehicle compatibility.")
 
+SET_SPEED_PRIORITY_DESCRIPTION = tr_noop(
+  "On a clear road, drive at the set speed like standard cruise control instead of the driving model's scene-based speed, " +
+  "and return to it after traffic, curves and stops. The model still chooses the acceleration pace and still slows for " +
+  "leads, curves, red lights and braking. Off keeps the openpilot 1.0 behavior, where the set speed is only a ceiling."
+)
+
 
 class CruiseLayout(Widget):
   def __init__(self):
@@ -41,6 +48,13 @@ class CruiseLayout(Widget):
     self._scroller = Scroller(items, line_separator=True, spacing=0)
 
   def _initialize_items(self):
+    # kept in a private settings file: this fork ships a prebuilt parameter library with a fixed key list
+    self.set_speed_toggle = toggle_item_sp(
+      title=lambda: tr("Hold Set Speed (Traditional ACC)"),
+      description=lambda: tr(SET_SPEED_PRIORITY_DESCRIPTION),
+      initial_state=set_speed_priority_enabled(),
+      callback=self._on_set_speed_priority,
+    )
 
     self.icbm_toggle = toggle_item_sp(
       title=tr("Intelligent Cruise Button Management (ICBM) (Alpha)"),
@@ -83,6 +97,7 @@ class CruiseLayout(Widget):
     )
 
     items = [
+      self.set_speed_toggle,
       self.icbm_toggle,
       self.scc_v_toggle,
       self.scc_m_toggle,
@@ -102,8 +117,13 @@ class CruiseLayout(Widget):
   def show_event(self):
     self._set_current_panel(PanelType.CRUISE)
     self._scroller.show_event()
+    self.set_speed_toggle.action_item.set_state(set_speed_priority_enabled())
+    self.set_speed_toggle.show_description(True)
     self.icbm_toggle.show_description(True)
     self.custom_acc_toggle.show_description(True)
+
+  def _on_set_speed_priority(self, state: bool):
+    set_set_speed_priority(state)
 
   def _set_current_panel(self, panel: PanelType):
     self._current_panel = panel
@@ -116,6 +136,7 @@ class CruiseLayout(Widget):
     if ui_state.CP is not None and ui_state.CP_SP is not None:
       has_icbm = ui_state.has_icbm
       has_long = ui_state.has_longitudinal_control
+      self.set_speed_toggle.action_item.set_enabled(has_long)
 
       if ui_state.CP_SP.intelligentCruiseButtonManagementAvailable and not has_long:
         self.icbm_toggle.action_item.set_enabled(ui_state.is_offroad())
@@ -150,6 +171,7 @@ class CruiseLayout(Widget):
 
     else:
       has_icbm = has_long = False
+      self.set_speed_toggle.action_item.set_enabled(False)
       self.icbm_toggle.action_item.set_enabled(False)
       self.icbm_toggle.set_description(tr(ONROAD_ONLY_DESCRIPTION))
 

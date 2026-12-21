@@ -12,6 +12,7 @@ This English branch uses openpilot 1.0 with sunnypilot's Toyota controller and M
 | Turn indicators and time stopped | sunnypilot | Both on by default in **Visuals**. |
 | Lead vehicle distance, speed and time gap | [Xpilot lead card](https://github.com/onemiless/xpilot-plugins/blob/main/plugins/lead_card/plugin.json), DragonPilot lead stats and sunnypilot chevrons | **Visuals → Display Metrics Below Chevron → All** when supported. Time gap divides distance by your speed. It cannot predict a collision. |
 | Speed limit and overspeed warning | [Xpilot warning](https://github.com/onemiless/xpilot-plugins/blob/main/plugins/overspeed_warning/plugin.json) and sunnypilot | Warning mode by default. The sign can turn red when displayed speed exceeds the resolved limit. No automatic speed change. Map and vehicle limits can be absent or outdated. |
+| Hold Set Speed (Traditional ACC) | DragonPilot 0.10.3 set-speed cruise and the openpilot 1.0 planner | On by default under **Cruise** on cars with openpilot longitudinal control. Returns to the set speed on a clear road above 11 mph on every personality. See [Hold Set Speed](#hold-set-speed-traditional-acc). |
 | Lead departure chime (beta) | sunnypilot | On by default under **Visuals**. When stopped with cruise disengaged it can chime as a nearby lead pulls away. Check traffic yourself. |
 | Check Traffic Alert (beta) | Forward driving model | On by default for a fresh 3X installation. In Drive at a stop with cruise disengaged and no lead, a short predicted path must persist for one second before a sustained opening can trigger a chime. **Always check the actual light and traffic.** This does not identify a signal color. |
 | Road Edge Warning | Model road edges and lane lines | On by default on the ES. When signaling at or above 9 m/s, a persistent nearby edge can trigger a visual reminder. Separate from lane-change control. |
@@ -59,6 +60,20 @@ For local analysis of an existing drive, run `python es_tools/bends.py --log /pa
 * An independent low-priority worker samples both cabin-camera window regions when one indicator is on in Drive above 2 m/s on the recognized ES. Two consecutive scores of at least 0.94 in one region can show **CAMERA / CHECK SIDES**. The cue does not identify a particular lane. It expires at 450 ms from capture. Factory BSM still has separate amber edges.
 * The worker checks device and stream health. High RAM usage, excess model frame drops, thermal issues or stale signals can suppress the cue. No additional video stream is recorded. No images are sent by the worker. Recording preferences remain independent of this advisory.
 * The camera needs a clear view through both side windows. The masks have not been fit to a specific Lexus mount. Misses, false positives, frame rate and thermal impact need physical testing.
+
+## Hold Set Speed (Traditional ACC)
+
+Stock openpilot 1.0 lets the driving model choose the car's speed from the road ahead. The set speed is only a ceiling. Relaxed, Standard and Aggressive add a small acceleration bias and change the following gap. None of them asks for the set speed. On the ES this can leave the car near 69 mph with 80 selected until the model's view of the road changes.
+
+* **On by default** under **Settings → Cruise → Hold Set Speed (Traditional ACC)** on cars with openpilot longitudinal control. The planner picks up a change within three seconds. The choice is saved in `/data/es3x-private/settings/cruise.json`, outside the standard parameter list.
+* **When it applies.** Above 11 mph with no lead, no curve slowdown and no stop, once the model has stopped braking for two seconds and any lead or curve has been clear for half a second. There the set speed is the target on every personality.
+* **How it accelerates.** The model keeps choosing the pace and may accelerate as it likes. If it asks for less, a gentle climb finishes the job: at most 0.5 m/s² (about 1 mph per second), ramped at 0.3 m/s³ and eased within 1 m/s of the set speed. From 69 mph with 80 selected, the scripted simulation reached 79.5 mph in about 12 seconds. Stock Relaxed stayed at 69 mph.
+* **What still slows the car.** A tracked lead, a curve slowdown, a stop, a braking request of 0.5 m/s² or more, a speed plan that loses 3 m/s or more over its horizon, and forced deceleration. Each is followed at once. A milder slowdown request on a clear road is not.
+* **Repeated pushback.** If the model slows the car again within four seconds of the set speed resuming, the wait before the next attempt doubles, up to 60 seconds. Twenty seconds of uninterrupted set-speed driving restores the two-second wait.
+* **Below 11 mph** the model keeps stops, creeps and launches, as in stock 1.0.
+* **Separately,** two small fixes apply with the switch on or off. The Standard and Aggressive acceleration boost now drops on the first frame of any model slowdown request; before, it could linger for a few frames while the smoothed plan still looked clear. A forced deceleration now cuts positive cruise acceleration on its first frame; before, the normal jerk ramp could hold it above zero for several frames.
+
+Checked with 19 scripted scenes against the stock planner on an emulated 3X using the prebuilt ES planner and MPC solver, and with the upstream longitudinal maneuvers with the switch off and on. The scenes use a synthetic driving model and a plant without a real powertrain. The thresholds were not calibrated on recorded 1.0 model output, because the available drives are from 0.8.2 to 0.10.4. No 3X or vehicle test. Speed limits and the driver's responsibility are unchanged.
 
 ## Available as options
 

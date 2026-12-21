@@ -13,16 +13,19 @@ from openpilot.selfdrive.controls.lib.longcontrol import LongCtrlState
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import LongitudinalMpc, LongitudinalPlanSource
 from openpilot.selfdrive.controls.lib.longitudinal_mpc_lib.long_mpc import T_IDXS as T_IDXS_MPC
 from openpilot.selfdrive.controls.lib.drive_helpers import CONTROL_N, get_accel_from_plan, should_stop
+from openpilot.selfdrive.controls.lib.set_speed_priority import V_MIN, CruiseEase, SetSpeedPriority
 from openpilot.selfdrive.car.cruise import V_CRUISE_MAX, V_CRUISE_UNSET
 from openpilot.common.swaglog import cloudlog
 
 from openpilot.sunnypilot.selfdrive.controls.lib.longitudinal_planner import LongitudinalPlannerSP
+from openpilot.sunnypilot.system.es_cruise import set_speed_priority_enabled
 
 J_CRUISE_VALS = [1.6, 1.2, 0.8, 0.6]
 J_CRUISE_BP = [0., 10.0, 25., 40.]
 A_CRUISE_MIN = -0.5
 A_FORCE_DECEL_MIN = -1.2  # unresponsive driver, soft disable
 CONTROL_N_T_IDX = ModelConstants.T_IDXS[:CONTROL_N]
+SETTINGS_PERIOD = 3.0  # s between reads of the cruise settings file
 
 
 def get_cruise_accel(v_cruise, v_ego, a_cruise_prev, a_target_prev, dt, a_min=A_CRUISE_MIN):
@@ -42,6 +45,10 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.dt = dt
     self.accel_boost = AccelBoost()
     self.curve_speed = CurveSpeed(dt)
+    self.set_speed_priority = SetSpeedPriority(dt)
+    self.cruise_ease = CruiseEase(dt)
+    self.set_speed_priority.enabled = set_speed_priority_enabled()
+    self.frame = 0
 
     self.v_desired_filter = FirstOrderFilter(init_v, 2.0, self.dt)
     self.a_cruise = init_a
@@ -52,15 +59,29 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     self.a_desired_trajectory = np.zeros(CONTROL_N)
     self.j_desired_trajectory = np.zeros(CONTROL_N)
 
+  def _set_speed_priority(self, sm, v_ego: float, curve_offset: float, stop: bool) -> bool:
+    # True when the set speed, not the model's preferred speed, is the target
+    if not self.set_speed_priority.enabled:
+      return False
+    if self.frame % int(SETTINGS_PERIOD / self.dt) == 0:
+      self.set_speed_priority.enabled = set_speed_priority_enabled()
+    radar = sm['radarState']
+    model = sm['modelV2']
+    lead = radar.leadOne.present or radar.leadTwo.present
+    curve = curve_offset != 0.0 or self.scc.vision.is_active
+    return self.set_speed_priority.update(v_ego, lead, curve, stop, model.action.desiredAcceleration, model.velocity.x)
+
   def update(self, sm):
     LongitudinalPlannerSP.update(self, sm)
 
+    self.frame += 1
     v_ego = sm['carState'].vEgo
     personality = sm['selfdriveState'].personality
     v_cruise_kph = min(sm['carState'].vCruise, V_CRUISE_MAX)
     v_cruise = v_cruise_kph * CV.KPH_TO_MS
     a_cruise_min = A_CRUISE_MIN
-    if sm['controlsState'].forceDecel:
+    force_decel = sm['controlsState'].forceDecel
+    if force_decel:
       v_cruise = 0.0
       a_cruise_min = A_FORCE_DECEL_MIN
 
@@ -78,6 +99,8 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
       self.a_cruise = self.output_a_target
       self.accel_boost.reset()
       self.curve_speed.reset()
+      self.set_speed_priority.reset()
+      self.cruise_ease.reset()
 
     # Prevent divergence, smooth in current v_ego
     self.v_desired_filter.x = max(0.0, self.v_desired_filter.update(v_ego))
@@ -118,6 +141,9 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
     output_should_stop_e2e = sm['modelV2'].action.shouldStop
 
     self.a_cruise = get_cruise_accel(v_cruise, self.v_desired_filter.x, self.a_cruise, prev_output_a_target, self.dt, a_cruise_min)
+    if force_decel:
+      # the normal jerk ramp can keep positive acceleration for several frames
+      self.a_cruise = min(0.0, self.a_cruise)
     cruise_should_stop = should_stop(v_ego, self.a_cruise)
 
     output_a_target_e2e = self.accel_boost.update(sm, output_a_target_e2e, curve_offset)
@@ -126,9 +152,24 @@ class LongitudinalPlanner(LongitudinalPlannerSP):
                   (self.a_cruise, LongitudinalPlanSource.cruise, cruise_should_stop),
                   (output_a_target_e2e, LongitudinalPlanSource.e2e, output_should_stop_e2e)]
 
+    # set-speed priority: on a clear road the model may accelerate as it likes, but it can no longer hold the car
+    # under the set speed. The gentle climb finishes whenever the model eases off early.
+    stop = output_should_stop_mpc or cruise_should_stop or output_should_stop_e2e
+    priority = self._set_speed_priority(sm, v_ego, curve_offset, stop or force_decel)
+    if priority:
+      # the model's request rides with the cruise law instead of limiting it: at least the gentle climb, at most what the model asks
+      a_ease = self.cruise_ease.update(v_cruise - v_ego)
+      candidates = [candidates[0], (min(self.a_cruise, max(output_a_target_e2e, a_ease)), LongitudinalPlanSource.cruise, cruise_should_stop)]
+
     output_a_target, self.mpc.source, _ = min(candidates, key=lambda c: c[0])
-    self.output_should_stop = any(should_stop for _, _, should_stop in candidates)
+    self.output_should_stop = stop
     self.output_a_target = np.clip(output_a_target, ACCEL_MIN, ACCEL_MAX)
+    if self.set_speed_priority.enabled and not priority and v_ego >= V_MIN:
+      # start the climb from where the model or the lead left off, so taking the set speed back is a ramp, never a carried
+      # brake. Not below V_MIN: there a lowered cruise law would read as a stop and hold the car at a green light.
+      held = max(self.output_a_target, 0.0)
+      self.a_cruise = min(self.a_cruise, held)
+      self.cruise_ease.track(held)
 
     self.v_desired_filter.x = self.v_desired_filter.x + self.dt * (self.output_a_target + a_prev) / 2.0
 

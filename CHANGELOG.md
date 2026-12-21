@@ -1,3 +1,12 @@
+ES 3X • 1.0-es3x • Hold Set Speed (Traditional ACC)
+* On by default. On a clear road the car returns to the set cruise speed and holds it, on Relaxed, Standard and Aggressive. Stock openpilot 1.0 treats the set speed as a ceiling and lets the driving model keep a lower scene speed.
+* The model keeps setting the pace. If it asks for less, a gentle climb finishes the job: at most about 1 mph per second, easing off near the set speed.
+* The model still slows the car at once for a lead, a curve, a stop, a braking request of 0.5 m/s² or more, or a speed plan that loses 3 m/s or more. Stops, creeps and launches below 11 mph are unchanged.
+* If the model slows the car again right after the set speed resumes, the wait before the next attempt doubles, up to 60 seconds.
+* Turn it off under Settings → Cruise → Hold Set Speed (Traditional ACC) for stock 1.0 behavior. The choice is saved in the private settings folder.
+* The Standard and Aggressive acceleration boost no longer lands on top of a model slowdown request. A forced deceleration now cuts positive cruise acceleration on its first frame.
+* Checked with scripted scenes and the upstream maneuvers on an emulated 3X. No 3X or vehicle test. The thresholds are not calibrated on recorded 1.0 model output.
+
 ES 3X • 1.0-es3x • Local cabin audio
 * New installations default to recording cabin video and audio with ignition on in any gear, including Park. Get permission from everyone first.
 * Updates keep a saved audio opt-out. Check Record Audio Locally under Settings → Toggles. Turning off cabin video also turns off audio.

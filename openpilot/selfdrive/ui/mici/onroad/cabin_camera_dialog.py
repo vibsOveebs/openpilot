@@ -42,8 +42,8 @@ DM_ALERTS = {
 }
 
 ALERT_SOUNDS = {
-  AlertLevel.one: AudibleAlert.preAlert,
-  AlertLevel.two: AudibleAlert.promptDistracted,
+  AlertLevel.one: AudibleAlert.none,
+  AlertLevel.two: AudibleAlert.none,
   AlertLevel.three: AudibleAlert.warningImmediateUser,
 }
 

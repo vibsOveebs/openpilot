@@ -41,7 +41,7 @@ class DRIVER_MONITOR_SETTINGS:
     # lockout specs
     self._MAX_ALERT_3 = 2
     self._MAX_NO_RESPONSE = 1
-    self._LOCKOUT_TIMES = [int(60 * n_min / DT_DMON) for n_min in [1, 5, 15, 30]]
+    self._LOCKOUT_TIMES = [int(60 * n_min / DT_DMON) for n_min in [0, 5, 15, 30]]
     self._EXCESSIVE_SLEEP_ALERT_LOCKOUT_COUNT = 15
     self._SLEEP_ALERT_1_CNT_COOLDOWN = 20.
 

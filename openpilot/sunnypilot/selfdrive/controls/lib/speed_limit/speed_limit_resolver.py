@@ -14,7 +14,7 @@ from openpilot.common.params import Params
 from openpilot.common.realtime import DT_MDL
 from openpilot.sunnypilot import PARAMS_UPDATE_PERIOD, get_sanitize_int_param
 from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit import LIMIT_MAX_MAP_DATA_AGE, LIMIT_ADAPT_ACC
-from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Policy, OffsetType
+from openpilot.sunnypilot.selfdrive.controls.lib.speed_limit.common import Mode, Policy, OffsetType
 
 SpeedLimitSource = custom.LongitudinalPlanSP.SpeedLimit.Source
 
@@ -33,9 +33,11 @@ class SpeedLimitResolver:
   source: custom.LongitudinalPlanSP.SpeedLimit.Source
   speed_limit_offset: float
 
-  def __init__(self):
+  def __init__(self, *, advisory_only=False):
     self.params = Params()
     self.frame = -1
+    self.advisory_only = advisory_only
+    self.off = advisory_only and self.params.get("SpeedLimitMode", return_default=True) == Mode.off
 
     self._gps_location_service = get_gps_location_service(self.params)
     self.limit_solutions = {}  # Store for speed limit solutions from different sources
@@ -73,6 +75,7 @@ class SpeedLimitResolver:
     self.speed_limit_final = 0.
     self.speed_limit_final_last = 0.
     self.speed_limit_offset = 0.
+    self.distance = 0.
 
   def update_speed_limit_states(self) -> None:
     self.speed_limit_final = self.speed_limit + self.speed_limit_offset
@@ -91,6 +94,7 @@ class SpeedLimitResolver:
 
   def update_params(self):
     if self.frame % int(PARAMS_UPDATE_PERIOD / DT_MDL) == 0:
+      self.off = self.advisory_only and self.params.get("SpeedLimitMode", return_default=True) == Mode.off
       self.policy = self.params.get("SpeedLimitPolicy", return_default=True)
       self.is_metric = self.params.get_bool("IsMetric")
       self.offset_type = self.params.get("SpeedLimitOffsetType", return_default=True)
@@ -181,6 +185,16 @@ class SpeedLimitResolver:
   def update(self, v_ego: float, sm: messaging.SubMaster) -> None:
     self.v_ego = v_ego
     self.update_params()
+
+    if self.off:
+      self.speed_limit = self.speed_limit_last = 0.
+      self.speed_limit_final = self.speed_limit_final_last = 0.
+      self.distance = self.speed_limit_offset = 0.
+      self.source = SpeedLimitSource.none
+      for source in ALL_SOURCES:
+        self._reset_limit_sources(source)
+      self.frame += 1
+      return
 
     self.speed_limit, self.distance, self.source = self._resolve_limit_sources(sm)
     self.speed_limit_offset = self._get_speed_limit_offset()

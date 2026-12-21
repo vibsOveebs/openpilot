@@ -63,3 +63,26 @@ class TestEsSetSpeed(OpenpilotTestCase):
       planner = LongitudinalPlannerSP(self.cp, self.extra, None)
       self.assertFalse(planner.sla.enabled)
       self.assertEqual(self.params.get("SpeedLimitMode"), mode)
+
+  def test_off_ignores_sources_and_clears_last_limit(self):
+    self.params.put("SpeedLimitMode", int(Mode.information), block=True)
+    self.params.put("SpeedLimitPolicy", int(Policy.car_state_only), block=True)
+    planner = LongitudinalPlannerSP(self.cp, self.extra, None)
+    resolver = planner.resolver
+    sm = {'carStateSP': Obj(speedLimit=20.), 'liveMapDataSP': Obj(speedLimitValid=False, speedLimitAheadValid=False,
+                                                                speedLimitAheadDistance=0.),
+          get_gps_location_service(self.params): Obj(unixTimestampMillis=time.monotonic()*1000)}
+    resolver.update(24., sm)
+    self.assertTrue(resolver.speed_limit_last_valid)
+    self.params.put("SpeedLimitMode", int(Mode.off), block=True)
+    for _ in range(120):
+      resolver.update(24., sm)
+    resolver.update(24., {})  # Off must not query either source.
+    self.assertFalse(resolver.speed_limit_valid or resolver.speed_limit_last_valid)
+    self.assertEqual((resolver.speed_limit_final_last, resolver.speed_limit_offset, resolver.distance), (0., 0., 0.))
+    self.assertFalse(any(resolver.limit_solutions.values()))
+    self.params.put("SpeedLimitMode", int(Mode.information), block=True)
+    sm['carStateSP'].speedLimit = 15.
+    for _ in range(120):
+      resolver.update(24., sm)
+    self.assertEqual(resolver.speed_limit_last, 15.)

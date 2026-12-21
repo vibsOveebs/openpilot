@@ -84,6 +84,7 @@ class Soundd(QuietMode):
     self.current_alert = AudibleAlert.none
     self.current_volume = MIN_VOLUME
     self.current_sound_frame = 0
+    self.cruise_chime = False
 
     self.ramp_start_volume = MIN_VOLUME
     self.ramp_start_time = 0.
@@ -112,7 +113,7 @@ class Soundd(QuietMode):
 
     ret = np.zeros(frames, dtype=np.float32)
 
-    if self.should_play_sound(self.current_alert):
+    if self.should_play_sound(self.current_alert) or (self.current_alert == AudibleAlert.engage and self.cruise_chime):
       num_loops = sound_list[self.current_alert][1]
       sound_data = self.loaded_sounds[self.current_alert]
       written_frames = 0
@@ -160,7 +161,17 @@ class Soundd(QuietMode):
 
   def get_audible_alert(self, sm):
     if sm.updated['selfdriveState']:
-      new_alert = sm['selfdriveState'].alertSound.raw
+      state = sm['selfdriveState']
+      new_alert = state.alertSound.raw
+      # Keep the confirmed cruise tone audible in Quiet Mode. Steering-only
+      # engagement shares the WAV, so never infer cruise from the sound alone.
+      if new_alert == AudibleAlert.engage:
+        self.cruise_chime = bool(sm.valid['selfdriveState'] and state.enabled and
+                                 state.alertType in ('pcmEnable/enable', 'buttonEnable/enable'))
+      # Muted clips never advance in the callback. Don't queue one to play
+      # later when Quiet Mode is switched off.
+      if not self.should_play_sound(new_alert) and not (new_alert == AudibleAlert.engage and self.cruise_chime):
+        new_alert = AudibleAlert.none
       self.update_alert(new_alert)
     elif check_selfdrive_timeout_alert(sm):
       self.update_alert(AudibleAlert.warningImmediateSystem)

@@ -8,7 +8,7 @@ from openpilot.common.hardware.hw import Paths
 from openpilot.common.params import Params
 
 PRIVATE = Path(Paths.comma_home() if PC else "/data") / "es3x-private"
-RECORDING_DEFAULTS = {"RecordFront": True, "RecordAudio": False}
+RECORDING_DEFAULTS = {"RecordFront": True, "RecordAudio": True}
 BLOCKED_SERVICES = frozenset({
   "uploader", "sunnylink_uploader", "manage_athenad", "manage_sunnylinkd", "webrtcd",
   "stream_encoderd", "copyparty-sfx", "backup_manager", "sunnylink_registration_manager", "statsd_sp",
@@ -34,10 +34,19 @@ def recording_settings():
   return Params(str(PRIVATE / "settings"))
 
 
+def set_cabin_recording(local, enabled):
+  # A cabin opt-out also clears the mic choice. Re-enabling video alone stays silent.
+  if not enabled:
+    local.put_bool("RecordAudio", False, block=True)
+  local.put_bool("RecordFront", enabled, block=True)
+
+
 def initialize_recording(params, local):
   for key, default in RECORDING_DEFAULTS.items():
     if local.get(key) is None:
       local.put_bool(key, default, block=True)
+  if not local.get_bool("RecordFront") and local.get_bool("RecordAudio"):
+    local.put_bool("RecordAudio", False, block=True)
   for key in ("SunnylinkEnabled", "EnableSunnylinkUploader", "EnableCopyparty", "OnroadUploads", "IsLiveStreaming"):
     if params.get(key) is not False:
       params.put_bool(key, False, block=True)
@@ -47,8 +56,8 @@ def initialize_recording(params, local):
 def configure_logger(params, local, started):
   # These are shared across installations. Give the prebuilt logger its flags
   # only during an onroad session. Never store our preferences as upload consent.
-  for key in RECORDING_DEFAULTS:
-    enabled = started and local.get_bool(key)
+  cabin = started and local.get_bool("RecordFront")
+  for key, enabled in (("RecordFront", cabin), ("RecordAudio", cabin and local.get_bool("RecordAudio"))):
     if params.get_bool(key) != enabled:
       params.put_bool(key, enabled, block=True)
   if not started:

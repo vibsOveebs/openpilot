@@ -31,10 +31,11 @@ class TestPrivateRecording(TestCase):
       self.assertFalse(self.params.get_bool(key))
     privacy.configure_logger(self.params, self.local, True)
     self.assertTrue(self.params.get_bool("RecordFront"))
-    self.assertFalse(self.params.get_bool("RecordAudio"))
+    self.assertTrue(self.params.get_bool("RecordAudio"))
     self.params.put("AthenadRecentlyViewedRoutes", "local-test", block=True)
     privacy.configure_logger(self.params, self.local, False)
     self.assertFalse(self.params.get_bool("RecordFront"))
+    self.assertFalse(self.params.get_bool("RecordAudio"))
     self.assertIsNone(self.params.get("AthenadRecentlyViewedRoutes"))
     self.assertTrue(self.local.get_bool("RecordFront"))
 
@@ -48,9 +49,44 @@ class TestPrivateRecording(TestCase):
       self.assertIs(self.params.get(key), False)
     privacy.configure_logger(self.params, local, True)
     self.assertFalse(self.params.get_bool("RecordFront"))
-    self.assertTrue(self.params.get_bool("RecordAudio"))
+    self.assertFalse(self.params.get_bool("RecordAudio"))
+    self.assertFalse(local.get_bool("RecordAudio"))
     privacy.configure_logger(self.params, local, False)
     self.assertFalse(self.params.get_bool("RecordAudio"))
+
+  def test_saved_audio_off_survives_update_and_ignition_cycles(self):
+    self.local.put_bool("RecordFront", True, block=True)
+    self.local.put_bool("RecordAudio", False, block=True)
+    for _ in range(2):
+      privacy.initialize_recording(self.params, self.local)
+      privacy.configure_logger(self.params, self.local, True)
+      self.assertTrue(self.params.get_bool("RecordFront"))
+      self.assertFalse(self.params.get_bool("RecordAudio"))
+      privacy.configure_logger(self.params, self.local, False)
+
+  def test_cabin_off_disables_mic_even_with_inconsistent_settings(self):
+    privacy.initialize_recording(self.params, self.local)
+    privacy.set_cabin_recording(self.local, False)
+    self.assertFalse(self.local.get_bool("RecordAudio"))
+    self.local.put_bool("RecordAudio", True, block=True)
+    privacy.configure_logger(self.params, self.local, True)
+    self.assertFalse(self.params.get_bool("RecordAudio"))
+    privacy.set_cabin_recording(self.local, False)
+    privacy.set_cabin_recording(self.local, True)
+    privacy.configure_logger(self.params, self.local, True)
+    self.assertTrue(self.params.get_bool("RecordFront"))
+    self.assertFalse(self.params.get_bool("RecordAudio"))
+
+  def test_recording_services_follow_session_without_cruise_or_gear_data(self):
+    from types import SimpleNamespace
+    car = SimpleNamespace(notCar=False)
+    privacy.initialize_recording(self.params, self.local)
+    for started in (False, True, False, True, False):
+      privacy.configure_logger(self.params, self.local, started)
+      for key in ("RecordFront", "RecordAudio"):
+        self.assertEqual(self.params.get_bool(key), started)
+      for name in ("micd", "loggerd", "encoderd", "camerad"):
+        self.assertEqual(managed_processes[name].should_run(started, self.params, car), started)
 
   def test_storage(self):
     self.assertEqual(Path(Paths.log_root()), self.routes)

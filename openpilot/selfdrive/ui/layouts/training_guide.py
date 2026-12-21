@@ -394,8 +394,8 @@ class TrainingGuide(Widget):
 
     dm_record = PhotoStep("driver", tr_noop("Local Cabin Recording"), (
       (
-        tr_noop("Road video stays on this device. Cabin video can include you and your passengers. Tell everyone before recording."),
-        tr_noop("Save cabin video during drives? You can change this under Settings → Toggles. Driver monitoring stays active."),
+        tr_noop("Save cabin video and audio locally with ignition on, even in Park? Get everyone's permission first."),
+        tr_noop("Choose No to turn both off. You can change them under Settings → Toggles. Driver monitoring stays active."),
       ),
     ), None, "driver_cam", TEAL, loader)
     dm_record.add_control(GuideButton(tr_noop("No"), lambda: self._record_front(False), _shade(TEAL[0], -0.55), rl.WHITE), DM_NO_RECT)
@@ -533,8 +533,11 @@ class TrainingGuide(Widget):
     self._step = 0
 
   def _record_front(self, record: bool):
-    from openpilot.sunnypilot.system.es_privacy import recording_settings
-    recording_settings().put_bool("RecordFront", record, block=True)
+    from openpilot.sunnypilot.system.es_privacy import recording_settings, set_cabin_recording
+    local = recording_settings()
+    set_cabin_recording(local, record)
+    if record:
+      local.put_bool("RecordAudio", True, block=True)
     self._next()
 
   def _render(self, rect: rl.Rectangle):

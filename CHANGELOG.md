@@ -1,3 +1,8 @@
+ES 3X • 1.0-es3x • Local cabin audio
+* New installations default to recording cabin video and audio with ignition on in any gear, including Park. Get permission from everyone first.
+* Updates keep a saved audio opt-out. Check Record Audio Locally under Settings → Toggles. Turning off cabin video also turns off audio.
+* Audio remains in the local road preview and route log. Phone exports are silent.
+
 ES 3X • 1.0-es3x • Driver-selected cruise speed
 * On the Lexus ES TSS2, detected speed limits are advisory only. Saved Assist settings switch to Warning.
 * Check your set speed before engaging or resuming cruise. The car can still slow for traffic, curves and stops.

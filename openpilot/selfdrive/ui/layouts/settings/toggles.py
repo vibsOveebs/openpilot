@@ -1,5 +1,5 @@
 from openpilot.cereal import log
-from openpilot.sunnypilot.system.es_privacy import RECORDING_DEFAULTS, recording_settings
+from openpilot.sunnypilot.system.es_privacy import RECORDING_DEFAULTS, recording_settings, set_cabin_recording
 from openpilot.common.params import Params, UnknownKeyName
 from openpilot.system.ui.widgets import Widget
 from openpilot.system.ui.widgets.list_view import ListItem, multiple_button_item, toggle_item
@@ -34,9 +34,9 @@ DESCRIPTIONS = {
     "without a turn signal activated while driving over 31 mph (50 km/h)."
   ),
   "AlwaysOnDM": tr_noop("Enable driver monitoring even when sunnypilot is not engaged."),
-  'RecordFront': tr_noop("Save the full cabin view locally during drives. Driver and passengers may appear. Inform everyone before recording. Driver monitoring stays active either way."),
+  'RecordFront': tr_noop("Save the cabin view locally whenever the car is on, including in Park. Turning this off also turns off audio. Driver monitoring stays active."),
   "IsMetric": tr_noop("Display speed in km/h instead of mph."),
-  "RecordAudio": tr_noop("Save microphone audio locally during drives. Get permission from everyone first. Off by default."),
+  "RecordAudio": tr_noop("On by default with cabin video. Get everyone's permission before recording. Audio stays in local drive files. Phone exports are silent."),
 }
 
 
@@ -176,6 +176,7 @@ class TogglesLayout(Widget):
     for toggle_def in self._toggle_defs:
       if self._toggle_defs[toggle_def][3] and toggle_def not in self._locked_toggles:
         self._toggles[toggle_def].action_item.set_enabled(not ui_state.engaged)
+    self._toggles["RecordAudio"].action_item.set_enabled(not ui_state.engaged and self._recording.get_bool("RecordFront"))
 
   def _render(self, rect):
     self._scroller.render(rect)
@@ -184,7 +185,11 @@ class TogglesLayout(Widget):
     return self._recording if param in RECORDING_DEFAULTS else self._params
 
   def _toggle_callback(self, state: bool, param: str):
-    self._store(param).put_bool(param, state, block=True)
+    if param == "RecordFront":
+      set_cabin_recording(self._recording, state)
+      self._update_toggles()
+    else:
+      self._store(param).put_bool(param, state, block=True)
     if param == "IsMetric":
       self._update_toggles()
 

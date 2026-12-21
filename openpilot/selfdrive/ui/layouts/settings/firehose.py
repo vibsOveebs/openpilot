@@ -9,11 +9,11 @@ from openpilot.system.ui.widgets import Widget
 
 TITLE = tr_noop("Local recordings")
 DESCRIPTION = tr_noop(
-  "Road and wide road video stay on this device. Cabin video is on by default. "
-  "Its full view can include the driver and passengers. Tell everyone before recording."
+  "Cabin video and microphone audio start on for new installations. "
+  "Get permission from everyone before recording."
 )
 INSTRUCTIONS = tr_noop(
-  "Under Toggles, choose whether to record cabin video or audio. Audio is off by default. "
+  "Under Toggles, you can turn off audio or disable both by turning off cabin video. Phone exports are silent. "
   "Driver monitoring works independently. Under Device, replay the latest clips with the ignition off. "
   "Older clips are erased as space runs low. Anyone with device access may see them.\n\n"
   "Automatic uploads, remote viewing and automatic external copies are disabled. Only a clip you select and confirm can go to ES Clips. "

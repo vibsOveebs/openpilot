@@ -6,7 +6,7 @@ This branch uses [sunnypilot staging 997f88c](https://github.com/sunnypilot/sunn
 
 [Feature list, default settings and video retention](ES_FEATURES.md)
 
-**New on the 3X** — Under **Settings → Device**, check storage and RAM or replay completed road and cabin clips with ignition off. New installations enable native BSM alerts, the steering arc, turn indicators, standstill timer, supported lead metrics, lead departure chime, Check Traffic reminder, road-edge warnings and speed limit warning. Camera Side Alert (Lab) is opt-in. Driving clips rotate automatically. There is no parking recorder. This fork has separate local recording preferences. Cabin video starts on and microphone audio starts off. The onboarding choice and subsequent recording toggles are saved.
+**New on the 3X** — Under **Settings → Device**, check storage and RAM or replay completed road and cabin clips with ignition off. New installations enable native BSM alerts, the steering arc, turn indicators, standstill timer, supported lead metrics, lead departure chime, Check Traffic reminder, road-edge warnings and speed limit warning. Camera Side Alert (Lab) is opt-in. Driving clips rotate automatically. There is no parking recorder. This fork has separate local recording preferences. Cabin video and microphone audio start on for new installations, including in Park with ignition on. Get permission from everyone first. Existing audio opt-outs are preserved. The onboarding choice and subsequent recording toggles are saved.
 
 [Private recordings, manual phone transfer and bend tests](ES_FEATURES.md#local-recordings-and-es-clips)
 
